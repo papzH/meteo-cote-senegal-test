@@ -1,3 +1,4 @@
+import json
 from datetime import timedelta
 
 import pytest
@@ -80,3 +81,54 @@ def test_a_fresh_forecast_is_not_asked_again(tmp_path):
     assert log == [ANACIM]  # warnings are always asked again
     SharedFetcher(NOW + timedelta(hours=2), tmp_path / "c.json", getter=source(log))(METEO)
     assert log == [ANACIM, METEO]
+
+
+def many(log, *errors):
+    """Answers like Open-Meteo: a list for several places, one object for a single one."""
+    errors = list(errors)
+
+    def getter(url, params=None, timeout=0):
+        log.append(params)
+        if errors and (error := errors.pop(0)):
+            raise SourceError(error)
+        found = [{"at": x} for x in str(params["latitude"]).split(",")]
+        return json.dumps(found if len(found) > 1 else found[0]).encode()
+    return getter
+
+
+def places(n):
+    return [{"latitude": i, "longitude": -17, "models": "m"} for i in range(n)]
+
+
+@pytest.mark.parametrize("n,requests", [(1, 1), (37, 1), (51, 2)])
+def test_many_places_go_in_one_request_and_each_gets_its_own_answer(tmp_path, n, requests):
+    log = []
+    fetch = SharedFetcher(NOW, tmp_path / "c.json", getter=many(log))
+    fetch.prefetch(METEO, places(n) * 2)
+    assert [json.loads(fetch(METEO, q))["at"] for q in places(n)] == [str(i) for i in range(n)] and len(log) == requests
+    fetch.save()
+    SharedFetcher(NOW + timedelta(minutes=30), tmp_path / "c.json", getter=many(log)).prefetch(METEO, places(n))
+    assert len(log) == requests  # still fresh
+
+
+@pytest.mark.parametrize("error,waited", [("HTTP 429: Minutely API request limit exceeded.", [61]), ("handshake timed out", [3])])
+def test_a_passing_refusal_is_tried_once_more(error, waited):
+    log, waits = [], []
+    fetch = SharedFetcher(NOW, getter=many(log, error))
+    fetch.prefetch(METEO, places(3), waits.append)
+    assert waits == waited and len(log) == 2 and json.loads(fetch(METEO, places(3)[2])) == {"at": "2"}
+
+
+def test_a_daily_refusal_ends_it_and_says_why():
+    log, waits = [], []
+    fetch = SharedFetcher(NOW, getter=many(log, "HTTP 429: Daily API request limit exceeded."))
+    fetch.prefetch(METEO, places(120), waits.append)
+    with pytest.raises(SourceError, match="Daily"):
+        fetch(METEO, places(3)[0])
+    assert len(log) == 1 and not waits
+
+
+def test_an_answer_that_does_not_match_is_not_used():
+    fetch = SharedFetcher(NOW, getter=lambda url, params=None, timeout=0: b'[{"at": 1}]')
+    fetch.prefetch(METEO, places(3), lambda s: None)
+    assert not fetch.saved

@@ -143,6 +143,7 @@ def test_test_site_says_so_everywhere(built, monkeypatch, tmp_path, test):
 
 def test_marks_can_only_be_removed_on_purpose(monkeypatch, tmp_path):
     seen = []
+    monkeypatch.setattr(build_site.model, "prefetch", lambda *a: None)
     monkeypatch.setattr(build_site, "build", lambda *a, test, **k: seen.append(test) or {})
     for args in ([], ["--live"]):
         build_site.main(["--no-audio", "--out", str(tmp_path), *args])

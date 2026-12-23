@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from forecast import gather
-from senegal_weather import audio, blend, metar, radio, site, verify
+from senegal_weather import audio, blend, metar, model, radio, site, verify
 from senegal_weather.model import NAMES
 from senegal_weather.net import SharedFetcher
 from senegal_weather.places import from_name
@@ -137,6 +137,10 @@ def main(argv=None) -> int:
     now = datetime.now(timezone.utc)
     fetcher = SharedFetcher(now, ROOT / "data" / "forecasts.json")
     try:
+        model.prefetch(fetcher, [from_name(n) for _, members in GROUPS for n in members])
+    except Exception as exc:  # each page then asks for itself
+        print(f"[demande groupée : {type(exc).__name__}: {exc}]", file=sys.stderr)
+    try:
         results = build(args.out, now, fetcher, base, speaker, test=not args.live, scores=ROOT / "data" / "scores.json")
     except BuildError as exc:
         print(f"[pages non mises à jour : {exc}]", file=sys.stderr)
@@ -146,8 +150,8 @@ def main(argv=None) -> int:
     levels = [r["alert_level"] for r in results.values()]
     print(f"{len(levels)} lieux : " + ", ".join(f"{x} {levels.count(x)}" for x in ("WARNING", "ADVISORY", "UNKNOWN", "NONE")))
     with_google = sum(r["google"] for r in results.values())
-    models = sorted({NAMES[m] for r in results.values() for m in r["models"]})
-    print(f"Google WeatherNext 3 : {with_google} lieux sur {len(levels)}. Modèles : {', '.join(models) or 'aucun'}")
+    names = sorted({NAMES[m] for r in results.values() for m in r["models"]})
+    print(f"Google WeatherNext 3 : {with_google} lieux sur {len(levels)}. Modèles : {', '.join(names) or 'aucun'}")
     if fetcher.reused:
         print(f"{len(fetcher.reused)} prévisions reprises de moins de 6 h", file=sys.stderr)
     for error in sorted({f"{k}: {v}" for r in results.values() for k, v in r["errors"].items()}):

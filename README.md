@@ -76,8 +76,8 @@ temperature, wind and rain for every hour. It has no gusts, visibility, storms o
 | Waves | Météo-France / Copernicus Marine, ECMWF, NOAA: the middle value, or the higher of two |
 | The next 6 hours | corrected with what the nearest airport (within 50 km) measures now; wind is only ever corrected upwards |
 
-All models are read through Open-Meteo: no key, free for non-commercial use up to 10,000 requests a day. A build counts for about
-250, and each forecast is kept for just under two hours, so a day uses about a third of that. If WeatherNext 3 does not answer,
+All models are read through Open-Meteo: no key, free for non-commercial use up to 10,000 requests a day. All places go
+out together in a few large requests. A build counts for about 270, and each forecast is kept for just under two hours, so a day uses about a third of that. If WeatherNext 3 does not answer,
 the middle value of the other models takes its place and the page says so.
 
 Each build also notes what every model says for the next day at the airports, and compares it when the time comes

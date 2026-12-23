@@ -4,11 +4,13 @@ Google's WeatherNext 3 is the main forecast. Five national centres check it and 
 gusts, visibility and thunderstorms. Three wave models cover the sea."""
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 from .metar import number
 from .net import SourceError, get, get_json
-from .places import Place, haversine_km
+from .places import STATIONS, Place, haversine_km
 
 GOOGLE_URL = "https://ensemble-api.open-meteo.com/v1/ensemble"
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
@@ -94,13 +96,36 @@ def _query(place, variables, models, **more) -> dict:
             "timezone": "GMT", "forecast_days": DAYS, **more}
 
 
+def google_query(place) -> dict:
+    return _query(place, GOOGLE_VARS, [GOOGLE], wind_speed_unit="kn")
+
+
+def centres_query(place) -> dict:
+    return _query(place, FORECAST_VARS, CENTRES, wind_speed_unit="kn")
+
+
+def marine_query(place) -> dict:
+    return _query(place, MARINE_VARS, WAVE_CENTRES, cell_selection="sea")
+
+
 def fetch_google(place, getter=get) -> list[dict]:
-    return parse_google(get_json(GOOGLE_URL, _query(place, GOOGLE_VARS, [GOOGLE], wind_speed_unit="kn"), getter))
+    return parse_google(get_json(GOOGLE_URL, google_query(place), getter))
 
 
 def fetch_centres(place, getter=get) -> dict[str, list[dict]]:
-    return parse_centres(get_json(FORECAST_URL, _query(place, FORECAST_VARS, CENTRES, wind_speed_unit="kn"), getter))
+    return parse_centres(get_json(FORECAST_URL, centres_query(place), getter))
 
 
 def fetch_marine(place: Place, getter=get) -> dict[str, list[dict]]:
-    return parse_marine(get_json(MARINE_URL, _query(place, MARINE_VARS, WAVE_CENTRES, cell_selection="sea"), getter), place)
+    return parse_marine(get_json(MARINE_URL, marine_query(place), getter), place)
+
+
+def prefetch(fetcher, places) -> None:
+    """Every forecast for these places and for the airports, in a few large requests."""
+    points = [*places, *(SimpleNamespace(lat=lat, lon=lon) for _, lat, lon in STATIONS.values())]
+    sea = [p for p in places if p.marine]
+    with ThreadPoolExecutor(3) as pool:
+        jobs = [pool.submit(fetcher.prefetch, url, [query(p) for p in where]) for url, query, where in (
+            (GOOGLE_URL, google_query, points), (FORECAST_URL, centres_query, points), (MARINE_URL, marine_query, sea))]
+        for job in jobs:
+            job.result()
