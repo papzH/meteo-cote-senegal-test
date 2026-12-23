@@ -55,6 +55,7 @@ class SharedFetcher:
     its own hours, so it is still right, only a little less fresh. Warnings are never reused."""
 
     MAX_REUSE = timedelta(hours=6)
+    FRESH = timedelta(minutes=110)  # models run every 6 hours: asking more often only uses up the daily allowance
 
     def __init__(self, now: datetime, store: Path | None = None, keep=("open-meteo.com",), getter=get):
         self.now, self.store, self.keep, self.getter = now, store, keep, getter
@@ -81,6 +82,10 @@ class SharedFetcher:
     def _load(self, key, url, params, timeout):
         host = urllib.parse.urlsplit(url).hostname or ""
         keep = host.endswith(self.keep)
+        old = self.saved.get(key) if keep else None
+        taken = datetime.fromisoformat(old["time"]) if old else None
+        if old and timedelta(0) <= self.now - taken < self.FRESH:
+            return base64.b64decode(old["body"])
         try:
             if host in self.refused:
                 raise SourceError("HTTP 429: request limit reached, not asked again")
@@ -88,12 +93,9 @@ class SharedFetcher:
         except SourceError as exc:
             if "HTTP 429" in str(exc):
                 self.refused.add(host)
-            old = self.saved.get(key) if keep else None
-            if old:
-                taken = datetime.fromisoformat(old["time"])
-                if timedelta(0) <= self.now - taken <= self.MAX_REUSE:
-                    self.reused[key] = taken
-                    return base64.b64decode(old["body"])
+            if old and timedelta(0) <= self.now - taken <= self.MAX_REUSE:
+                self.reused[key] = taken
+                return base64.b64decode(old["body"])
             return exc
         if keep:
             with self.guard:

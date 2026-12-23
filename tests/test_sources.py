@@ -50,29 +50,55 @@ def payload(**hourly):
 
 
 def test_forecast_nulls_and_short_arrays_stay_missing():
-    rows = model.parse_forecast(payload(temperature_2m=[25, None], wind_speed_10m=[10]))
+    rows = model.parse_google(payload(temperature_2m=[25, None], wind_speed_10m=[10]))
     assert rows[0]["temp_c"] == 25 and rows[1]["temp_c"] is None and rows[1]["wind_kt"] is None
     assert rows[0]["rain_mm"] is None
 
 
+def test_each_centre_keeps_its_own_values():
+    found = model.parse_centres({**payload(wind_speed_10m_ecmwf_ifs=[10, 11], wind_speed_10m_ncep_gfs_global=[20, 21],
+                                           visibility_ncep_gfs_global=[9000, None], temperature_2m_ecmwf_ifs=[25, 25]),
+                                 "hourly_units": {"visibility_ecmwf_ifs": "undefined", "wind_speed_10m_ecmwf_ifs": "kn"}})
+    assert list(found) == ["ecmwf_ifs", "ncep_gfs_global"]  # the centres without values are left out
+    assert found["ecmwf_ifs"][1]["wind_kt"] == 11 and found["ecmwf_ifs"][0]["visibility_m"] is None
+    assert found["ncep_gfs_global"][0]["visibility_m"] == 9000
+
+
+@pytest.mark.parametrize("parse", [model.parse_google, model.parse_centres])
 @pytest.mark.parametrize("bad", [None, [], {}, {"hourly": {}}, payload(), payload(temperature_2m=[None, None])])
-def test_unusable_forecast(bad):
+def test_unusable_forecast(parse, bad):
     with pytest.raises(SourceError):
-        model.parse_forecast(bad)
+        parse(bad)
 
 
 def test_wrong_wind_unit_is_refused():
     with pytest.raises(SourceError):
-        model.parse_forecast({**payload(wind_speed_10m=[10, 10]), "hourly_units": {"wind_speed_10m": "km/h"}})
+        model.parse_google({**payload(wind_speed_10m=[10, 10]), "hourly_units": {"wind_speed_10m": "km/h"}})
+    with pytest.raises(SourceError):
+        model.parse_centres({**payload(wind_speed_10m_ecmwf_ifs=[10, 10]), "hourly_units": {"wind_speed_10m_ecmwf_ifs": "km/h"}})
 
 
 def test_marine_null_or_far_away():
-    dakar = from_name("Dakar")
-    assert model.parse_marine(payload(wave_height=[1.5, 1.6]), dakar)[0]["wave_m"] == 1.5
+    dakar, good = from_name("Dakar"), payload(wave_height_meteofrance_wave=[1.5, 1.6])
+    assert model.parse_marine(good, dakar)["meteofrance_wave"][0]["wave_m"] == 1.5
     with pytest.raises(SourceError):
-        model.parse_marine(payload(wave_height=[None, None]), dakar)
+        model.parse_marine(payload(wave_height_ecmwf_wam=[None, None]), dakar)
     with pytest.raises(SourceError):
-        model.parse_marine({**payload(wave_height=[1, 1]), "latitude": 12.0}, dakar)
+        model.parse_marine({**good, "latitude": 12.0}, dakar)
+
+
+def test_the_right_questions_are_asked():
+    asked = {}
+    def getter(url, params=None, *a):
+        asked[url] = params
+        raise SourceError("offline")
+    for fetch in (model.fetch_google, model.fetch_centres, model.fetch_marine):
+        with pytest.raises(SourceError):
+            fetch(from_name("Kayar"), getter)
+    google = asked["https://ensemble-api.open-meteo.com/v1/ensemble"]
+    assert google["models"] == "google_weathernext3_ensemble_mean" and google["wind_speed_unit"] == "kn"
+    assert "ecmwf_ifs" in asked[model.FORECAST_URL]["models"] and asked[model.MARINE_URL]["cell_selection"] == "sea"
+    assert all(q["forecast_days"] == 4 and q["timezone"] == "GMT" for q in asked.values())
 
 
 def test_only_https():

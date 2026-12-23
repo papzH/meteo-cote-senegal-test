@@ -5,7 +5,7 @@ coast guard. An ANACIM warning must never be lost, and missing data must never l
 
 **Goals.** `python forecast.py "Saint-Louis"` or `python forecast.py 16.0 -17.2` (also offshore); French by default,
 English on request, Wolof as an unreviewed draft; text or JSON; works without an LLM.
-**Not goals (yet).** SMS, automatic posting to WhatsApp or radio stations, WeatherNext, Meteosat, bias-correction training.
+**Not goals (yet).** SMS, automatic posting to WhatsApp or radio stations, Meteosat, bias-correction training (the comparisons it needs are being collected).
 **Anti-goals.** Saying or implying "safe to go out"; the LLM choosing an alert level; claiming "no alert" when ANACIM was not confirmed.
 
 ## Approaches
@@ -20,7 +20,9 @@ English on request, Wolof as an unreviewed draft; text or JSON; works without an
 | ANACIM CAP feed, `cap-sources.s3.amazonaws.com/sn-anacim-fr/rss.xml` | official warnings |
 | `--bulletin FILE` | ANACIM text pasted by the operator, as a backup |
 | aviationweather.gov METAR | current conditions |
-| Open-Meteo forecast + marine | hourly weather, waves |
+| Google WeatherNext 3 (Open-Meteo ensemble service, ensemble mean) | main hourly temperature, wind, rain. **Required by the owner** |
+| ECMWF, Météo-France, DWD, NOAA, Met Office (Open-Meteo forecast) | gusts, visibility, storms; check on WeatherNext 3; stand-in |
+| Météo-France, ECMWF, NOAA wave models (Open-Meteo marine) | waves |
 
 ## Rules
 - **ANACIM status:** CHECKED (every daily bulletin needed here is inside its printed validity: fishing on the coast and at sea, 24 h on land; or a pasted bulletin under 24 h old), STALE, PARTIAL (something could not be read), UNAVAILABLE. The CAP feed adds warnings but never confirms a quiet day: it has had gaps of years. Only CHECKED may give level NONE; otherwise a quiet result is UNKNOWN.
@@ -28,6 +30,11 @@ English on request, Wolof as an unreviewed draft; text or JSON; works without an
 - **CAP:** use only `status=Actual`; drop expired, cancelled and superseded. An alert applies if the point is inside or within 10 km of its polygon/circle. If the place, its region or its coast is only *named* in the text, it still applies, marked "named in text". No usable area: it applies. Others are listed as "elsewhere".
 - **Level:** ANACIM Moderate/Severe/Extreme/Unknown = WARNING, Minor = ADVISORY. Automatic signals below also raise the level, always labelled as automatic, not official.
 - **Automatic thresholds (24 h, starting values, to be reviewed by ANACIM/coast guard):** waves >= 2.5 m WARNING (figure used in ANACIM swell bulletins), >= 2.0 m ADVISORY; wind >= 22 kt ADVISORY (~40 km/h, as in ANACIM wind bulletins); gust >= 34 kt WARNING; thunderstorm forecast ADVISORY, observed WARNING; rain >= 50 mm ADVISORY; visibility < 1 km ADVISORY; temperature >= 42 C ADVISORY.
+- **Several models:** WeatherNext 3 leads; the median of the centres fills what it lacks. Limits are checked against the higher of the main value and the second-highest model. One model alone at a WARNING limit = ADVISORY, named. Storm: one model is enough. Waves: median, or the higher of two.
+- **Disagreement:** a spread over the day of 0.7 m, 8 kt or 10 mm between models is stated. Past a limit, the table shows the number the alert goes by, which can be higher than WeatherNext 3's own.
+- **Hours:** 72 are shown; the level covers the next 24. Later hours past a limit open by themselves.
+- **Airport correction:** the error is measured at the airport (model there against METAR), capped at 5 °C and 10 kt, applied with the distance weight below, and fades over 6 h. Wind is never corrected downwards.
+- **Scores:** the forecast made 24 h ahead is compared with each airport report, per model; shown after 50 comparisons.
 - **METAR:** newest within 2 h, nearest first, at most 250 km. Weight 1 up to 30 km, falling linearly to 0 at 50 km; beyond that regional trend only.
 - **Sea:** shown for offshore points and places within 25 km of the coast. Missing wave data at sea is stated and prevents NONE.
 - **Alignment:** HIGH, MODERATE, CONFLICT, or NOT_ASSESSED when ANACIM is not CHECKED and gave no warning.
@@ -37,7 +44,7 @@ English on request, Wolof as an unreviewed draft; text or JSON; works without an
 
 ## Web pages, WhatsApp and radio
 - Static French pages built by `build_site.py`; no server, no tracking, readable without JavaScript. No LLM text on them.
-- Each source is downloaded once per build. A forecast up to 6 h old may be reused if the service refuses; ANACIM data never.
+- Each source is downloaded once per build, and a forecast under 2 h old is not asked for again. One up to 6 h old may be reused if the service refuses; ANACIM data never.
 - A page carries its end time: 3 h, or the end of the ANACIM bulletin if sooner. After that the script hides every level, message and button. Without JavaScript the page states the time after which it must not be used.
 - Pages, messages and recordings are marked as a test by default; only `--live` removes the marks.
 - Link previews never carry the level, because WhatsApp keeps previews for days.

@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 from .net import get, get_json
 from .places import STATIONS, Place, stations_by_distance
@@ -73,6 +74,18 @@ def pick_observation(records, place: Place, now: datetime) -> Observation | None
                                number(r.get("wspd")), number(r.get("wgst")), number(r.get("wdir")),
                                _visibility_km(r), r.get("wxString") or "", r.get("rawOb") or "")
     return None
+
+
+def fetch_stations(now: datetime, getter=get) -> dict[str, Observation]:
+    """The latest report of every airport that sent one."""
+    records = get_json(URL, {"ids": ",".join(STATIONS), "format": "json", "hours": 3}, getter)
+    found = {}
+    for icao, (name, lat, lon) in STATIONS.items():
+        own = [r for r in records if r.get("icaoId") == icao] if isinstance(records, list) else []
+        report = pick_observation(own, SimpleNamespace(lat=lat, lon=lon), now)
+        if report:
+            found[icao] = report
+    return found
 
 
 def fetch(place: Place, now: datetime, getter=get) -> Observation | None:

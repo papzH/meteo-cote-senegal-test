@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from .fuse import _iso
+from .model import NAMES
 
 KMH = 1.852
 
@@ -195,6 +196,20 @@ def anacim_text(r, lang) -> str:
     return t["anacim"][a.status].format(docs=", ".join(docs) or "?", detail=a.detail)
 
 
+def models_text(h, lang) -> str:
+    """How many models say so: ', 3 modèles sur 6'."""
+    if h["official"] or h["source"] != "model" or not h.get("of"):
+        return ""
+    names, fr = [NAMES.get(m, m) for m in h["models"]], lang == "fr"
+    if not names:
+        return ", corrigé avec la mesure de l'aéroport" if fr else ", corrected with the airport measurement"
+    if h["of"] == 1:
+        return f", {names[0]}"
+    if len(names) == 1:
+        return f", un seul modèle sur {h['of']} : {names[0]}" if fr else f", only one model out of {h['of']}: {names[0]}"
+    return f", {len(names)} modèles sur {h['of']}" if fr else f", {len(names)} models out of {h['of']}"
+
+
 def notes(r, lang) -> str:
     t, fr, out = LANG[lang], lang == "fr", []
     if r["anacim_only"]:
@@ -205,6 +220,12 @@ def notes(r, lang) -> str:
         kinds = ", ".join(t["type"][k].lower() for k in r["auto_only"])
         out.append(f"Signalé par les données automatiques mais pas par l'ANACIM : {kinds}." if fr
                    else f"Shown by automatic data but not by ANACIM: {kinds}.")
+    for s in r["spread"]:
+        low, high = ((f"{_num(s[k] * KMH, lang, 0)}" if s["what"] == "wind_kt" else _num(s[k], lang)) for k in ("low", "high"))
+        name, unit = {"wave_m": ("vagues", "waves"), "wind_kt": ("vent", "wind"), "rain_mm": ("pluie", "rain")}[s["what"]], \
+            {"wave_m": "m", "wind_kt": "km/h", "rain_mm": "mm"}[s["what"]]
+        out.append(f"Les modèles ne sont pas d'accord sur 24 heures, {name[0]} : de {low} à {high} {unit}." if fr
+                   else f"The models disagree over 24 hours, {name[1]}: from {low} to {high} {unit}.")
     units = {"temp_c": "°C", "wind_kt": "nœuds" if fr else "kt", "visibility_km": "km"}
     for g in r["gaps"]:
         name, unit = t["gap"][g["what"]], units[g["what"]]
@@ -232,8 +253,10 @@ def to_json(r, lang, summary, writer) -> dict:
                                          "valid_to": _iso(d.valid_to), "title": d.title, "detail": d.detail} for d in a.docs],
                           "elsewhere": [{"headline": e.headline, "area": e.area, "expires": _iso(e.expires)} for e in a.elsewhere]},
         "current": r["current"], "next_24h": r["next_24h"], "sea": r["sea"],
+        "hourly": [{**h, "time": _iso(h["time"]), "signals": {k: v[0] for k, v in h["signals"].items()}} for h in r["hours"]],
+        "models": {NAMES[m]: v for m, v in r["models"].items()},
         "sources": {"metar": {"icao": o.icao, "distance_km": o.distance_km, "time": _iso(o.time), "raw": o.raw} if o else None,
-                    "forecast": "Open-Meteo", "summary_written_by": writer},
+                    "forecast": [NAMES[m] for m in r["models"]], "summary_written_by": writer},
         "missing": r["missing"], "errors": r["errors"], "generated_at": _iso(r["now"]), "language": lang,
         "disclaimer": LANG[lang]["disclaimer"],
     }
@@ -284,7 +307,7 @@ def to_text(r, lang, summary) -> str:
         if h.get("starts") and h["starts"] != h["at"]:
             when = (f" au maximum {_hour(h['at'], lang)}, seuil atteint dès {_hour(h['starts'], lang)}" if lang == "fr"
                     else f" at its peak {_hour(h['at'], lang)}, threshold reached {_hour(h['starts'], lang)}")
-        out.append(f"!  {t['level'][h['level']].capitalize()} : {t['type'][h['type']]}{value}{when}. {t['auto']}.")
+        out.append(f"!  {t['level'][h['level']].capitalize()} : {t['type'][h['type']]}{value}{when}. {t['auto']}{models_text(h, lang)}.")
     out.append(anacim_text(r, lang))
     out.append("")
     if p.marine:

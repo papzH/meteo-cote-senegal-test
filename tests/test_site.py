@@ -80,8 +80,8 @@ def test_gusts_are_not_called_wind():
     assert "Rafales : jusqu'à 67 km/h" in html and "Rafales : jusqu'à 67 km/h" in message(html)
 
 
-@pytest.mark.parametrize("height,shown,style,level", [(1.94, "1,9 m", "", "NONE"), (1.96, "2 m", "j", "ADVISORY"),
-                                                      (2.44, "2,4 m", "j", "ADVISORY"), (2.46, "2,5 m", "r", "WARNING")])
+@pytest.mark.parametrize("height,shown,style,level", [(1.94, "1,9", "", "NONE"), (1.96, "2", "j", "ADVISORY"),
+                                                      (2.44, "2,4", "j", "ADVISORY"), (2.46, "2,5", "r", "WARNING")])
 def test_colour_level_and_number_always_agree(height, shown, style, level):
     r = fuse(from_name("Kayar"), NOW, report(), obs(), now_rows(hours()), now_rows(waves(height)))
     cell = f'<td class="{style}">{shown}</td>' if style else f"<td>{shown}</td>"
@@ -143,7 +143,7 @@ def test_test_site_says_so_everywhere(built, monkeypatch, tmp_path, test):
 
 def test_marks_can_only_be_removed_on_purpose(monkeypatch, tmp_path):
     seen = []
-    monkeypatch.setattr(build_site, "build", lambda *a, test: seen.append(test) or {})
+    monkeypatch.setattr(build_site, "build", lambda *a, test, **k: seen.append(test) or {})
     for args in ([], ["--live"]):
         build_site.main(["--no-audio", "--out", str(tmp_path), *args])
     assert seen == [True, False]

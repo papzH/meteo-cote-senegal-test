@@ -1,11 +1,11 @@
 """The decisions: alert level, current conditions, disagreements. No LLM here."""
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from .anacim import AnacimReport
 from .metar import Observation
-from .model import window
+from .model import GOOGLE, window
 from .places import Place
 
 # Automatic thresholds over the next 24 h. Starting values, to be reviewed with ANACIM and the
@@ -13,7 +13,13 @@ from .places import Place
 WAVE_WARNING_M, WAVE_ADVISORY_M = 2.5, 2.0
 WIND_ADVISORY_KT, GUST_WARNING_KT = 22, 34
 RAIN_ADVISORY_MM, VISIBILITY_ADVISORY_KM, HEAT_ADVISORY_C = 50, 1.0, 42
+AHEAD_HOURS = 72  # length of the hour-by-hour table; the alert level covers the next 24 hours
 MIN_HOURS = 18  # fewer valid hours than this out of 24 counts as missing data
+
+LIMITS = {"wave_m": (WAVE_WARNING_M, WAVE_ADVISORY_M), "gust_kt": (GUST_WARNING_KT, None),
+          "wind_kt": (None, WIND_ADVISORY_KT), "temp_c": (None, HEAT_ADVISORY_C)}  # (danger, caution)
+# Models further apart than this over the day are reported, not averaged away.
+SPREAD = {"wave_m": 0.7, "wind_kt": 8, "rain_mm": 10}
 
 ORDER = {"NONE": 0, "UNKNOWN": 0, "ADVISORY": 1, "WARNING": 2}
 STORM_CODES = {95, 96, 99}
@@ -87,37 +93,90 @@ def _sea(rows):
             "direction_deg": at_peak["wave_dir"]}
 
 
-def _start(rows, key, limit):
-    """When the threshold is first reached: more useful to a crew than the time of the peak."""
-    return _iso(next((r["time"] for r in rows if r.get(key) is not None and r[key] >= limit), None))
+def _agreed(rows, key):
+    """Two views of each hour: the main value, raised if two models go higher; and the highest single model."""
+    agreed, alone = [], []
+    for r in rows:
+        values = sorted((v[key] for v in r.get("by", {}).values() if v.get(key) is not None), reverse=True)
+        main = [v for v in (r.get(key), *values[1:2]) if v is not None]
+        agreed.append({"time": r["time"], key: max(main, default=None)})
+        alone.append({"time": r["time"], key: max(values[:1] + main, default=None)})
+    return agreed, alone
+
+
+def _who(rows, reaches) -> dict:
+    """Which models say so, out of how many that could."""
+    asked, saying = [], []
+    for r in rows:
+        for model, values in r.get("by", {}).items():
+            answer = reaches(values)
+            if answer is not None and model not in asked:
+                asked.append(model)
+            if answer and model not in saying:
+                saying.append(model)
+    return {"models": saying, "of": len(asked)}
+
+
+def _over(value, limit) -> bool:
+    return value is not None and round(value, 1) >= limit  # rounded first, so that level and shown number agree
+
+
+def _steps(rows, key):
+    """The danger limits in order. Full level if the main forecast or two models reach the limit; one model alone at
+    the danger limit gives ADVISORY. Each step: hours to look at, limit, level, only one model."""
+    agreed, alone = _agreed(rows, key)
+    danger, caution = LIMITS[key]
+    steps = ((agreed, danger, "WARNING", False), (alone, danger, "ADVISORY", True), (agreed, caution, "ADVISORY", False))
+    return [step for step in steps if step[1] is not None]
+
+
+def _signal(kind, rows, key, unit, **facts):
+    for view, limit, level, single in _steps(rows, key):
+        reached = [r["time"] for r in view if _over(r[key], limit)]
+        if reached:
+            value, when = _peak(view, key)
+            who = _who(rows, lambda v: None if v.get(key) is None else _over(v[key], limit))
+            return _hazard(kind, level, "model", value=round(value, 1), unit=unit, at=_iso(when),
+                           starts=_iso(reached[0]), alone=single, **who, **facts)
+    return None
+
+
+def _stormy(row) -> bool:
+    """Squall lines kill at sea and global models often miss them, so a single model is enough here."""
+    return any(v.get("code") in STORM_CODES for v in (row, *row.get("by", {}).values()))
+
+
+def _rain_totals(rows) -> dict:
+    totals = {}
+    for r in rows:
+        for model, values in r.get("by", {}).items():
+            if values.get("rain_mm") is not None:
+                totals[model] = totals.get(model, 0) + values["rain_mm"]
+    return totals
 
 
 def _automatic(outlook, sea, obs: Observation | None, rows, sea_rows):
-    out = []
-    if sea:
-        h, when = sea["wave_max_m"], sea["wave_max_at"]
-        if h >= WAVE_ADVISORY_M:
-            out.append(_hazard("sea", "WARNING" if h >= WAVE_WARNING_M else "ADVISORY", "model",
-                               value=sea["wave_max_m"], unit="m", at=when, starts=_start(
-                                   sea_rows, "wave_m", WAVE_WARNING_M if h >= WAVE_WARNING_M else WAVE_ADVISORY_M)))
+    out = [_signal("sea", sea_rows, "wave_m", "m")] if sea else []
     if outlook:
-        wind, gust = outlook["wind_max_kt"] or 0, outlook["gust_max_kt"] or 0
-        if gust >= GUST_WARNING_KT:
-            out.append(_hazard("wind", "WARNING", "model", value=gust, unit="kt", at=outlook["gust_max_kt_at"],
-                               starts=_start(rows, "gust_kt", GUST_WARNING_KT)))
-        elif wind >= WIND_ADVISORY_KT:
-            out.append(_hazard("wind", "ADVISORY", "model", value=wind, unit="kt", at=outlook["wind_max_kt_at"],
-                               starts=_start(rows, "wind_kt", WIND_ADVISORY_KT)))
-        if outlook["storm_from"]:
-            out.append(_hazard("storm", "ADVISORY", "model", value=None, unit="", at=outlook["storm_from"]))
-        if (outlook["rain_mm"] or 0) >= RAIN_ADVISORY_MM:
-            out.append(_hazard("rain", "ADVISORY", "model", value=outlook["rain_mm"], unit="mm", at=None))
+        gust = _signal("wind", rows, "gust_kt", "kt", gusts=True)
+        out.append(gust)
+        if not gust or gust["alone"]:
+            out.append(_signal("wind", rows, "wind_kt", "kt", gusts=False))
+        storms = [r["time"] for r in rows if _stormy(r)]
+        if storms:
+            who = _who(rows, lambda v: None if v.get("code") is None else v["code"] in STORM_CODES)
+            out.append(_hazard("storm", "ADVISORY", "model", value=None, unit="", at=_iso(storms[0]),
+                               alone=len(who["models"]) == 1 and who["of"] > 1, **who))
+        totals = _rain_totals(rows)
+        rain = max([outlook["rain_mm"] or 0, *sorted(totals.values(), reverse=True)[1:2]])
+        if rain >= RAIN_ADVISORY_MM:
+            out.append(_hazard("rain", "ADVISORY", "model", value=round(rain, 1), unit="mm", at=None, alone=False,
+                               models=[m for m, t in totals.items() if t >= RAIN_ADVISORY_MM], of=len(totals)))
         vis = outlook["visibility_min_km"]
         if vis is not None and vis < VISIBILITY_ADVISORY_KM:
             out.append(_hazard("fog", "ADVISORY", "model", value=vis, unit="km", at=outlook["visibility_min_km_at"]))
-        if (outlook["temp_max_c"] or 0) >= HEAT_ADVISORY_C:
-            out.append(_hazard("heat", "ADVISORY", "model", value=outlook["temp_max_c"], unit="°C",
-                               at=outlook["temp_max_c_at"]))
+        out.append(_signal("heat", rows, "temp_c", "°C"))
+    out = [h for h in out if h]
     if obs and obs.distance_km <= 50:
         codes = obs.weather.split()
         seen = {"source": obs.icao, "at": _iso(obs.time)}
@@ -125,9 +184,9 @@ def _automatic(outlook, sea, obs: Observation | None, rows, sea_rows):
             out.append(_hazard("storm", "WARNING", value=None, unit="", **seen))
         peak = max(obs.wind_kt or 0, obs.gust_kt or 0)
         if peak >= GUST_WARNING_KT:
-            out.append(_hazard("wind", "WARNING", value=peak, unit="kt", **seen))
+            out.append(_hazard("wind", "WARNING", value=peak, unit="kt", gusts=True, **seen))
         elif (obs.wind_kt or 0) >= WIND_ADVISORY_KT:
-            out.append(_hazard("wind", "ADVISORY", value=obs.wind_kt, unit="kt", **seen))
+            out.append(_hazard("wind", "ADVISORY", value=obs.wind_kt, unit="kt", gusts=False, **seen))
         if obs.visibility_km is not None and obs.visibility_km < VISIBILITY_ADVISORY_KM:
             dusty = any(k in c for c in codes for k in ("DU", "SA", "DS", "SS", "HZ"))
             out.append(_hazard("dust" if dusty else "fog", "ADVISORY", value=obs.visibility_km, unit="km", **seen))
@@ -144,8 +203,8 @@ def _current(rows, obs: Observation | None):
         basis = "METAR" if weight == 1 or not hour0 else "blend"
     model = {}
     if hour0:
-        vis = hour0["visibility_m"]
-        model = {"temp_c": hour0["temp_c"], "wind_kt": hour0["wind_kt"],
+        vis, before = hour0["visibility_m"], {**hour0, **hour0.get("raw", {})}  # compare with the forecast itself
+        model = {"temp_c": before["temp_c"], "wind_kt": before["wind_kt"],
                  "visibility_km": None if vis is None else min(vis / 1000, 10)}
     values, gaps = {}, []
     for key, limit in (("temp_c", 1.5), ("wind_kt", 5), ("visibility_km", 3)):
@@ -164,18 +223,45 @@ def _current(rows, obs: Observation | None):
     return {"basis": basis, **values}, gaps
 
 
-def _blocks(rows, sea_rows, hours=3):
-    """The next 24 h in 3-hour blocks, each showing its worst value so no peak is hidden."""
+def _hourly(rows, sea_rows) -> list[dict]:
+    """Weather and waves of the same hour in one row. "signals" holds, per value, the level and number that count for
+    the danger limits: they can be higher than the main value when other models go higher."""
+    keys = ("temp_c", "rain_mm", "wind_kt", "gust_kt", "wind_dir", "wave_m", "period_s")
     merged = {}
-    for r in [*rows, *sea_rows]:
-        merged.setdefault(r["time"], {}).update(r)
-    times = sorted(merged)
+    for source, judged in ((rows, ("wind_kt", "gust_kt", "temp_c")), (sea_rows, ("wave_m",))):
+        for r in source:
+            row = merged.setdefault(r["time"], {"time": r["time"], **dict.fromkeys(keys), "storm": False, "signals": {}})
+            row.update({k: r[k] for k in keys if r.get(k) is not None})
+            row["storm"] = row["storm"] or _stormy(r)
+        for key in judged:
+            for view, limit, level, _ in _steps(source, key):
+                for r in view:
+                    if _over(r[key], limit):
+                        merged[r["time"]]["signals"].setdefault(key, (level, round(r[key], 1)))
+    return [merged[t] for t in sorted(merged)]
+
+
+def _compared(rows, sea_rows) -> dict:
+    """The highest value of each model over 24 hours, to show how far they agree."""
+    out = {}
+    for source, keys in ((rows, ("temp_c", "wind_kt", "gust_kt", "wind_high")), (sea_rows, ("wave_m",))):
+        for model in dict.fromkeys(m for r in source for m in r.get("by", {})):
+            for key in keys:
+                values = [r["by"][model][key] for r in source if r.get("by", {}).get(model, {}).get(key) is not None]
+                if len(values) >= MIN_HOURS:
+                    out.setdefault(model, {})[key] = round(max(values), 1)
+    for model, total in _rain_totals(rows).items():
+        if model in out:
+            out[model]["rain_mm"] = round(total, 1)
+    return out
+
+
+def _spread(models: dict) -> list[dict]:
     out = []
-    for i in range(0, len(times), hours):
-        group = [merged[t] for t in times[i:i + hours]]
-        out.append({"from": times[i], "to": times[min(i + hours, len(times)) - 1] + timedelta(hours=1),
-                    **{k: _peak(group, k)[0] for k in ("wave_m", "wind_kt", "gust_kt")},
-                    "storm": any(g.get("code") in STORM_CODES for g in group)})
+    for key, limit in SPREAD.items():
+        values = [v[key] for v in models.values() if key in v]
+        if values and max(values) - min(values) >= limit:
+            out.append({"what": key, "low": min(values), "high": max(values)})
     return out
 
 
@@ -183,10 +269,12 @@ def fuse(place: Place, now: datetime, anacim: AnacimReport, obs: Observation | N
          forecast: list[dict] | None, marine: list[dict] | None, errors: dict[str, str] | None = None) -> dict:
     rows = window(forecast or [], now)
     # Rounded first, so that a height shown as 2.5 m is always treated as 2.5 m.
-    sea_rows = [{**r, "wave_m": None if r["wave_m"] is None else round(r["wave_m"], 1)}
-                for r in (window(marine or [], now) if place.marine else [])]
+    waves = [{**r, "wave_m": None if r["wave_m"] is None else round(r["wave_m"], 1)}
+             for r in (marine or [] if place.marine else [])]
+    sea_rows = window(waves, now)
     outlook, sea = _outlook(rows), _sea(sea_rows)
     current, gaps = _current(rows, obs)
+    models = _compared(rows, sea_rows)
 
     missing = []
     if min((_count(rows, k) for k in ("temp_c", "wind_kt", "gust_kt", "rain_mm", "code")), default=0) < MIN_HOURS:
@@ -225,6 +313,9 @@ def fuse(place: Place, now: datetime, anacim: AnacimReport, obs: Observation | N
     return {
         "place": place, "now": now, "alert_level": level, "hazards": hazards, "alignment": alignment,
         "anacim_only": anacim_only, "auto_only": auto_only, "gaps": gaps, "missing": missing,
-        "current": current, "next_24h": outlook, "sea": sea, "blocks": _blocks(rows, sea_rows), "observation": obs, "anacim": anacim,
+        "current": current, "next_24h": outlook, "sea": sea, "observation": obs, "anacim": anacim,
+        "hours": _hourly(window(forecast or [], now, AHEAD_HOURS), window(waves, now, AHEAD_HOURS)),
+        "models": models, "spread": _spread(models), "google": "temp_c" in models.get(GOOGLE, {}),
+        "corrected": any("raw" in r for r in rows),
         "errors": errors or {},
     }

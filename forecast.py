@@ -10,8 +10,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
-from senegal_weather import anacim, bulletins, llm, metar, model, render
-from senegal_weather.fuse import fuse
+from senegal_weather import anacim, blend, bulletins, llm, metar, model, render
+from senegal_weather.fuse import fuse, metar_weight
 from senegal_weather.net import get
 from senegal_weather.places import PlaceError, from_coordinates, from_name
 
@@ -43,7 +43,8 @@ def gather(place, now, bulletin=None, getter=get) -> dict:
     """Fetch every source at once. One failing never stops the others."""
     jobs = {"anacim": lambda: bulletins.official(place, now, getter),
             "observation": lambda: metar.fetch(place, now, getter),
-            "forecast": lambda: model.fetch_forecast(place, getter)}
+            "weathernext": lambda: model.fetch_google(place, getter),
+            "centres": lambda: model.fetch_centres(place, getter)}
     if place.marine:
         jobs["waves"] = lambda: model.fetch_marine(place, getter)
     results, errors = {}, {}
@@ -57,8 +58,10 @@ def gather(place, now, bulletin=None, getter=get) -> dict:
     official = results.get("anacim") or anacim.AnacimReport("UNAVAILABLE", detail=errors.get("anacim", ""))
     if official.status == "UNAVAILABLE" and official.detail:
         errors["anacim"] = official.detail
-    return fuse(place, now, anacim.combine(official, bulletin), results.get("observation"),
-                results.get("forecast"), results.get("waves"), errors)
+    obs, rows = results.get("observation"), blend.weather(results.get("weathernext"), results.get("centres"))
+    if obs and rows and metar_weight(obs.distance_km):
+        rows = blend.nudge(rows, obs, blend.station_forecast(obs.icao, getter))
+    return fuse(place, now, anacim.combine(official, bulletin), obs, rows, blend.sea(results.get("waves")), errors)
 
 
 def main(argv=None) -> int:

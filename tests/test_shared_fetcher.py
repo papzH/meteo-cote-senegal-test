@@ -59,10 +59,24 @@ def test_damaged_store_is_ignored(tmp_path):
     assert SharedFetcher(NOW, tmp_path / "c.json", getter=source([]))(METEO) == b"data"
 
 
-def test_blocks_show_the_worst_hour():
-    sea = waves()
+def test_every_hour_is_shown_for_three_days():
+    sea = waves(n=96)
     sea[4]["wave_m"] = 3.1
-    r = fuse(from_name("Kayar"), NOW, report(), obs(), hours(), sea)
-    assert len(r["blocks"]) == 8 and r["blocks"][1]["wave_m"] == 3.1
-    assert (r["blocks"][0]["to"] - r["blocks"][0]["from"]) == timedelta(hours=3)
-    assert fuse(from_name("Kayar"), NOW, report(), None, None, sea)["blocks"][0]["wind_kt"] is None
+    r = fuse(from_name("Kayar"), NOW, report(), obs(), hours(96), sea)
+    assert [h["time"] for h in r["hours"]] == [NOW.replace(minute=0) + timedelta(hours=i) for i in range(72)]
+    assert r["hours"][4]["wave_m"] == 3.1 and r["hours"][4]["signals"] == {"wave_m": ("WARNING", 3.1)}
+    assert not r["hours"][5]["signals"]
+    assert fuse(from_name("Kayar"), NOW, report(), None, None, sea)["hours"][0]["wind_kt"] is None
+
+
+def test_a_fresh_forecast_is_not_asked_again(tmp_path):
+    first = SharedFetcher(NOW, tmp_path / "c.json", getter=source([]))
+    first(METEO), first(ANACIM), first.save()
+    log = []
+    SharedFetcher(NOW + timedelta(minutes=30), tmp_path / "c.json", getter=source(log))(METEO)
+    assert log == []
+    later = SharedFetcher(NOW + timedelta(minutes=30), tmp_path / "c.json", getter=source(log))
+    later(ANACIM)
+    assert log == [ANACIM]  # warnings are always asked again
+    SharedFetcher(NOW + timedelta(hours=2), tmp_path / "c.json", getter=source(log))(METEO)
+    assert log == [ANACIM, METEO]

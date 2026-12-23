@@ -3,14 +3,16 @@ from __future__ import annotations
 
 import re
 import urllib.parse
-from datetime import datetime
+from datetime import datetime, timedelta
 from html import escape
 from pathlib import Path
 
 from . import radio
-from .fuse import GUST_WARNING_KT, WAVE_ADVISORY_M, WAVE_WARNING_M, WIND_ADVISORY_KT
+from .fuse import GUST_WARNING_KT, HEAT_ADVISORY_C, LIMITS, WAVE_ADVISORY_M, WAVE_WARNING_M, WIND_ADVISORY_KT
+from .model import GOOGLE, NAMES
 from .places import norm
-from .render import FR, KMH, _num, current_text, next_text, notes
+from .render import FR, KMH, _num, current_text, models_text, next_text, notes
+from .verify import average
 from .words import NBSP, clock, date, day_clock
 
 WEB = Path(__file__).with_name("web")
@@ -74,7 +76,9 @@ def _page(title: str, body: str, now: datetime, until: datetime, description: st
 {banner}{_nice(body)}
 <footer>
 <p>{escape(FR['disclaimer'])}</p>
-<p>Page indépendante, qui n'est pas un site de l'ANACIM. Sources : ANACIM, Open-Meteo, observations des aéroports (NOAA).
+<p>Page indépendante, qui n'est pas un site de l'ANACIM. Avis : ANACIM.
+Prévisions : Google WeatherNext 3, ECMWF, Météo-France, DWD, NOAA, Met Office et Copernicus Marine, par
+<a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0), combinées par ce site. Mesures : aéroports, par la NOAA.
 Lieux : GeoNames. Voix de synthèse : Piper, corpus SIWIS (CC BY 4.0). Heures du Sénégal (GMT).</p>
 </footer>
 <script src="page.js"></script>
@@ -104,8 +108,7 @@ def _made(now: datetime, until: datetime) -> str:
 
 def _signal(h) -> str:
     """An automatic warning in a few words: 'Rafales : jusqu'à 67 km/h'."""
-    gusts = h["type"] == "wind" and h["level"] == "WARNING"  # that level is set by gusts, not by the mean wind
-    name = "Rafales" if gusts else "Vagues" if h["type"] == "sea" else FR["type"][h["type"]]
+    name = "Rafales" if h.get("gusts") else "Vagues" if h["type"] == "sea" else FR["type"][h["type"]]
     if h["value"] is None:
         return name
     if h["type"] in ("fog", "dust"):
@@ -139,8 +142,9 @@ def _warnings(r) -> str:
                 begin = h.get("starts") or h["at"]
                 peak = f", au plus fort {day_clock(h['at'])}" if begin != h["at"] else ""
                 lines.append(f"<p>À partir de {day_clock(begin)}{peak}.</p>")
-            origin = "prévision automatique" if h["source"] == "model" else f"mesure de l'aéroport {escape(h['source'])}"
-            lines.append(f'<p class="source">Signal automatique, non officiel ({origin}).</p>')
+            origin = models_text(h, "fr").lstrip(", ") if h["source"] == "model" else f"mesure de l'aéroport {h['source']}"
+            origin = f" {escape(origin[0].upper() + origin[1:])}." if origin else ""
+            lines.append(f'<p class="source">Signal automatique, non officiel.{origin}</p>')
         out.append(f'<div class="danger{soft}">{"".join(lines)}</div>')
     return "".join(out)
 
@@ -180,42 +184,108 @@ def _flags(r) -> str:
             f'pour l\'ANACIM. <a href="{FISHING_PDF}">Bulletin pêche et marées (PDF)</a></p>')
 
 
-def _cell(value, text, red=None, yellow=None) -> str:
+COLUMNS = {"wave_m": "Vagues m", "wind_kt": "Vent km/h", "gust_kt": "Rafales km/h", "temp_c": "Temp. °C", "rain_mm": "Pluie mm"}
+COMPASS = ("N", "NE", "E", "SE", "S", "SO", "O", "NO")
+
+
+def _figure(key, value) -> str:
+    if key in ("wind_kt", "gust_kt"):
+        return f"{value * KMH:.0f}"
+    return _num(value, "fr", 0 if key == "temp_c" else 1)
+
+
+def _cell(hour, key) -> str:
+    level, value = hour["signals"].get(key, (None, hour[key]))  # past a limit: the number the alert goes by
     if value is None:
         return "<td>?</td>"
-    style = "r" if red is not None and value >= red else "j" if yellow is not None and value >= yellow else ""
+    text = _figure(key, value)
+    if key == "wind_kt" and hour["wind_dir"] is not None:
+        text += f" <small>{COMPASS[round(hour['wind_dir'] / 45) % 8]}</small>"
+    style = {"WARNING": "r", "ADVISORY": "j", None: ""}[level]
     return f'<td class="{style}">{text}</td>' if style else f"<td>{text}</td>"
 
 
-def _table(r) -> str:
-    marine, rows = r["place"].marine, []
-    has = {k: any(b[k] is not None for b in r["blocks"]) for k in ("wave_m", "wind_kt", "gust_kt")}
-    if not any(has.values()):
+def _hour_rows(hours, keys) -> str:
+    rows, day = [], None
+    for h in hours:
+        if h["time"].date() != day:
+            day = h["time"].date()
+            rows.append(f'<tr class="jour"><th scope="rowgroup" colspan="{len(keys) + 1}">{" ".join(date(h["time"]).split()[:3]).capitalize()}</th></tr>')
+        storm = '<br><b>Orage</b>' if h["storm"] else ""
+        rows.append(f'<tr><th scope="row">{h["time"].hour} h{storm}</th>{"".join(_cell(h, k) for k in keys)}</tr>')
+    heads = "".join(f'<th scope="col">{COLUMNS[k].replace(" ", "<br>", 1)}</th>' for k in keys)
+    return f'<table class="heures"><thead><tr><th scope="col">Heure</th>{heads}</tr></thead><tbody>{"".join(rows)}</tbody></table>'
+
+
+def _hours(r) -> str:
+    """Hour by hour: 24 hours in view, the two days after in a fold that opens by itself when a limit is reached."""
+    hours = r["hours"]
+    keys = [k for k in COLUMNS if any(h[k] is not None or k in h["signals"] for h in hours)]
+    dry = "rain_mm" in keys and all((h["rain_mm"] or 0) < 0.05 for h in hours)
+    if dry:
+        keys.remove("rain_mm")
+    if not keys:
         return ""
-    has["wave_m"] = has["wave_m"] and marine
-    day = None
-    for b in r["blocks"]:
-        begin, end = b["from"], b["to"]
-        label = f"{begin.hour} à {clock(end)}"
-        if begin.date() != day:
-            day, label = begin.date(), f"<b>{date(begin).split()[0].capitalize()}</b><br>{label}"
-        cells = [f'<th scope="row">{label}{" (orage possible)" if b["storm"] else ""}</th>']
-        if has["wave_m"]:
-            cells.append(_cell(b["wave_m"], b["wave_m"] is not None and f"{_num(b['wave_m'], 'fr')} m", WAVE_WARNING_M, WAVE_ADVISORY_M))
-        if has["wind_kt"]:
-            cells.append(_cell(b["wind_kt"], b["wind_kt"] is not None and f"{b['wind_kt'] * KMH:.0f}", None, WIND_ADVISORY_KT))
-        if has["gust_kt"]:
-            cells.append(_cell(b["gust_kt"], b["gust_kt"] is not None and f"{b['gust_kt'] * KMH:.0f}", GUST_WARNING_KT))
-        rows.append(f"<tr>{''.join(cells)}</tr>")
-    heads = [t for k, t in (("wave_m", "Vagues"), ("wind_kt", "Vent km/h"), ("gust_kt", "Rafales km/h")) if has[k]]
-    windy = has["wind_kt"] or has["gust_kt"]
-    title = " et ".join(t for t, shown in (("vagues", has["wave_m"]), ("vent", windy)) if shown).capitalize()
-    yellow = [f"vagues de {_num(WAVE_ADVISORY_M, 'fr')} m"] * has["wave_m"] + [f"vent de {WIND_ADVISORY_KT * KMH:.0f} km/h"] * windy
-    red = [f"vagues de {_num(WAVE_WARNING_M, 'fr')} m"] * has["wave_m"] + [f"rafales de {GUST_WARNING_KT * KMH:.0f} km/h"] * windy
-    return (f'<h2>{title} sur 24 heures</h2><table><thead><tr><th scope="col">Heures</th>'
-            + "".join(f'<th scope="col">{h}</th>' for h in heads) + f"</tr></thead><tbody>{''.join(rows)}</tbody></table>"
-            f'<p class="petit">Le chiffre le plus fort de chaque tranche de 3 heures. Jaune à partir de {" ou ".join(yellow)}, '
-            f'rouge à partir de {" ou ".join(red)}.</p>')
+    edge = hours[0]["time"] + timedelta(hours=24)
+    first, later = [h for h in hours if h["time"] < edge], [h for h in hours if h["time"] >= edge]
+    yellow = [text for key, text in (("wave_m", f"vagues dès {_num(WAVE_ADVISORY_M, 'fr')} m"),
+                                     ("wind_kt", f"vent dès {WIND_ADVISORY_KT * KMH:.0f} km/h"),
+                                     ("temp_c", f"chaleur dès {HEAT_ADVISORY_C} °C")) if key in keys]
+    red = [text for key, text in (("wave_m", f"vagues dès {_num(WAVE_WARNING_M, 'fr')} m"),
+                                  ("gust_kt", f"rafales dès {GUST_WARNING_KT * KMH:.0f} km/h")) if key in keys]
+    legend = "".join(f"{colour} : {', '.join(items)}. " for colour, items in (("Jaune", yellow), ("Rouge", red)) if items)
+    many = len(r["models"]) > 1
+    alone = any(level == "ADVISORY" and LIMITS[k][0] and value >= LIMITS[k][0] for h in hours for k, (level, value) in h["signals"].items())
+    out = [f"<h2>Heure par heure</h2>{_hour_rows(first, keys)}",
+           f'<p class="petit">{legend}{"En couleur, le chiffre le plus prudent des modèles. " if many else ""}'
+           f'{"Jaune aussi quand un seul modèle atteint le seuil rouge. " if alone else ""}'
+           f'{"Orage : possible à cette heure. " if any(h["storm"] for h in hours) else ""}'
+           f'{"Pas de pluie prévue." if dry else ""}</p>']
+    if later:
+        risky = any(h["signals"] or h["storm"] for h in later)
+        title = "Les 2 jours suivants" + (" : seuil de danger atteint" if risky else "")
+        out.append(f'<details{" open" if risky else ""}><summary>{title}</summary>{_hour_rows(later, keys)}</details>')
+    return "".join(out)
+
+
+def _models(r, scores: str = "") -> str:
+    """Where the numbers come from, and each centre's own maximum."""
+    if not r["models"]:
+        return ""
+    others = [m for m in r["models"] if m != GOOGLE and "temp_c" in r["models"][m]]
+    if r["google"]:
+        main = "Vent, température et pluie : Google WeatherNext 3."
+    else:
+        main = "Google WeatherNext 3 ne répond pas. " + (
+            f"Vent, température et pluie : valeur du milieu de {len(others)} autres modèles." if len(others) > 1 else "")
+    lines = [main]
+    if r["corrected"]:
+        lines.append(f"Les prochaines heures sont corrigées avec la mesure de l'aéroport : {escape(r['observation'].station)}.")
+    merged = {}
+    for model, values in r["models"].items():
+        merged.setdefault(NAMES[model].split(" (")[0].replace(" WeatherNext 3", ""), {}).update(values)
+    keys = [k for k in COLUMNS if any(k in v for v in merged.values())]
+    if "rain_mm" in keys and all(v.get("rain_mm", 0) < 0.1 for v in merged.values()):
+        keys.remove("rain_mm")
+    rows = "".join(f'<tr><th scope="row">{escape(name)}</th>'
+                   + "".join(f"<td>{_figure(k, v[k]) if k in v else '–'}</td>" for k in keys) + "</tr>" for name, v in merged.items())
+    heads = "".join(f'<th scope="col">{COLUMNS[k].replace(" ", "<br>", 1)}</th>' for k in keys)
+    high = r["models"].get(GOOGLE, {}).get("wind_high")
+    chance = (f"<p>À l'heure la plus ventée, un scénario de Google sur dix dépasse {high * KMH:.0f} km/h.</p>" if high is not None else "")
+    return (f'<h2>D\'où viennent ces chiffres</h2><p>{" ".join(lines)}</p><details><summary>Comparer les modèles</summary>'
+            f'<table class="heures modeles"><thead><tr><th scope="col">Modèle</th>{heads}</tr></thead><tbody>{rows}</tbody></table>'
+            f'<p class="petit">Le plus fort de chaque modèle sur 24 heures{", et le total pour la pluie" if "rain_mm" in keys else ""}. '
+            f"Un tiret : ce modèle ne donne pas cette valeur.</p>{chance}{scores}</details>")
+
+
+def score_text(state: dict) -> str:
+    """How far the forecasts made a day earlier were from what the airports measured. Empty until there is enough."""
+    found = [(NAMES.get(m, "Ce site"), average(state, m, "wind_kt"), average(state, m, "temp_c")) for m in state["scores"]]
+    rows = "".join(f'<tr><th scope="row">{escape(n)}</th><td>{w * KMH:.0f}</td><td>{_num(t, "fr")}</td></tr>'
+                   for n, w, t in sorted((x for x in found if None not in x), key=lambda x: x[1]))
+    return rows and ('<h3>Erreur moyenne, prévision faite la veille</h3><table class="heures modeles"><thead><tr><th scope="col">Modèle</th>'
+                     f'<th scope="col">Vent<br>km/h</th><th scope="col">Temp.<br>°C</th></tr></thead><tbody>{rows}</tbody></table>'
+                     '<p class="petit">Comparée aux mesures des aéroports du Sénégal.</p>')
 
 
 def share_text(name: str, r, url: str = "", test: bool = False) -> str:
@@ -230,7 +300,8 @@ def share_text(name: str, r, url: str = "", test: bool = False) -> str:
             line = f"ANACIM : {' '.join(h['headline'].split())}" + (f", jusqu'à {day_clock(h['expires'])}" if h["expires"] else "")
         else:
             begin = h.get("starts") or h["at"]
-            line = _signal(h) + (f", à partir de {day_clock(begin)}" if begin and h["source"] == "model" else "") + " (automatique, non officiel)"
+            line = _signal(h) + (f", à partir de {day_clock(begin)}" if begin and h["source"] == "model" else "") + (
+                " (un seul modèle, non officiel)" if h.get("alone") else " (automatique, non officiel)")
         if line not in seen:
             seen.add(line)
             out.append(f"- {line}")
@@ -249,7 +320,7 @@ def share_text(name: str, r, url: str = "", test: bool = False) -> str:
 
 
 def place_page(name: str, r, base: str = "", audio: tuple[str, str, int] | None = None,
-               test: bool = False) -> str:
+               test: bool = False, scores: str = "") -> str:
     now, until, file = r["now"], radio.expiry([r], r["now"]), slug(name) + ".html"
     share = whatsapp_link(share_text(name, r, base + file if base else "", test))
     listen = ""
@@ -264,10 +335,12 @@ def place_page(name: str, r, base: str = "", audio: tuple[str, str, int] | None 
 <main>
 {_made(now, until)}
 <div class="frais-seul">
-{_warnings(r)}{_gaps(r)}{_flags(r)}{_table(r)}{listen}
+{_warnings(r)}{_gaps(r)}{_flags(r)}
 <h2>Maintenant</h2><p>{escape(current_text(r, 'fr'))}</p>
+{_hours(r)}{listen}
 {f"<h2>24 prochaines heures</h2><p>{escape(next_text(r, 'fr'))}</p>" if r['next_24h'] else ''}
 {f"<h2>À noter</h2><p>{escape(remark)}</p>" if remark else ''}
+{_models(r, scores)}
 {f"<h2>Avis de l'ANACIM ailleurs au Sénégal</h2><p>{escape(elsewhere)}</p>" if elsewhere else ''}
 </div>
 </main>

@@ -3,7 +3,8 @@
 > **Projet de test, sans lien avec l'ANACIM. Ne pas utiliser pour décider de partir en mer.**
 > Test project, not connected to ANACIM. Do not use it to decide whether to go to sea.
 
-One forecast for any place in Senegal or its waters. ANACIM warnings come first; anything missing is said out loud.
+One forecast for any place in Senegal or its waters, hour by hour for three days. ANACIM warnings come first; anything missing
+is said out loud.
 
 Needs Python 3.11 or newer, and one small library that reads ANACIM's PDFs: `pip install -r requirements.txt`
 
@@ -61,9 +62,33 @@ schedule after 60 days without a change to the repository: open Actions, Site an
 3. **The Wolof is an unreviewed draft.** A fluent speaker must correct `WOLOF_DRAFT` in `senegal_weather/render.py`.
 4. **Someone from Senegal should listen to the voice messages**, above all to place names, before a station uses them.
    Spellings for the voice are in `SAY`, in `senegal_weather/audio.py`. The voice speaks French only.
-5. The wave model is coarse. It does not describe surf, river-mouth bars (Saint-Louis breach, Saloum, Casamance) or currents.
+5. The wave models are coarse. They do not describe surf, river-mouth bars (Saint-Louis breach, Saloum, Casamance) or currents.
+
+## Where the numbers come from
+
+**Google's WeatherNext 3 is the main forecast and must stay connected** (`fetch_google` in `senegal_weather/model.py`). It gives
+temperature, wind and rain for every hour. It has no gusts, visibility, storms or waves, so other models give those:
+
+| Values | Source |
+|---|---|
+| Temperature, wind, rain | Google WeatherNext 3 (average of its 64 scenarios) |
+| Gusts, visibility, storms, and a check on the above | ECMWF, Météo-France, DWD, NOAA, Met Office: the middle value |
+| Waves | Météo-France / Copernicus Marine, ECMWF, NOAA: the middle value, or the higher of two |
+| The next 6 hours | corrected with what the nearest airport (within 50 km) measures now; wind is only ever corrected upwards |
+
+All models are read through Open-Meteo: no key, free for non-commercial use up to 10,000 requests a day. A build counts for about
+250, and each forecast is kept for just under two hours, so a day uses about a third of that. If WeatherNext 3 does not answer,
+the middle value of the other models takes its place and the page says so.
+
+Each build also notes what every model says for the next day at the airports, and compares it when the time comes
+(`data/scores.json`). After 50 comparisons the average errors appear on the pages under "Comparer les modèles".
+
+Google's own Maps Weather API is deliberately not used: its terms do not allow it in a page whose main purpose is weather.
 
 ## Alert levels
+
+A model signal counts in full when the main forecast or at least two models reach the limit. One model alone at a WARNING limit
+gives ADVISORY, and the page names it. One model is enough for storms.
 
 | Level | Meaning |
 |---|---|
@@ -85,6 +110,7 @@ in the public repository, because ANACIM has not agreed to that. Without them th
 
 ## Data credits
 
-ANACIM (bulletins on anacim.sn, public alert feed). Weather and waves: [Open-Meteo](https://open-meteo.com) (CC BY 4.0; the free service is for
-non-commercial use). Observations: NOAA aviationweather.gov. Towns: GeoNames (CC BY 4.0). Airports: OurAirports.
+ANACIM (bulletins on anacim.sn, public alert feed). Forecasts: Google WeatherNext 3, ECMWF, Météo-France, DWD, NOAA, UK Met
+Office and E.U. Copernicus Marine Service, through [Open-Meteo](https://open-meteo.com) (CC BY 4.0; the free service is for
+non-commercial use), combined by this project. Observations: NOAA aviationweather.gov. Towns: GeoNames (CC BY 4.0). Airports: OurAirports.
 Voice: Piper `fr_FR-siwis`, trained on the SIWIS corpus (CC BY 4.0), run with sherpa-onnx. Lettering: Lilita One (SIL Open Font Licence).

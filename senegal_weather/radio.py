@@ -73,14 +73,15 @@ def _automatic(results) -> list[str]:
                 groups.setdefault(h["type"], []).append((h, r["place"].name))
     out = []
     for kind, found in groups.items():
-        worst = max((h for h, _ in found), key=lambda h: (h["level"] == "WARNING", h["value"] or 0))
+        worst = max((h for h, _ in found), key=lambda h: (h["level"] == "WARNING", not h.get("alone"), h["value"] or 0))
         starts = [h.get("starts") or h["at"] for h, _ in found if h["source"] == "model" and (h.get("starts") or h["at"])]
         since = f", à partir de {say_day_clock(min(starts)).replace(' à ', ' vers ')}" if starts else ""
         seen = worst["source"] != "model"
         kmh = f"{(worst['value'] or 0) * KMH:.0f} kilomètres à l'heure"
         names = list(dict.fromkeys(n for _, n in found))
         where = "sur toute la zone" if len(names) == len(results) > 1 else f"à {join(names)}"
-        wind = "Rafales" if worst["level"] == "WARNING" else "Vent"
+        wind = "Rafales" if worst.get("gusts") else "Vent"
+        since += ", selon un seul modèle de prévision" if worst.get("alone") else ""
         out.append({
             "sea": lambda: f"Vagues jusqu'à {say_metres(worst['value'])}, {where}{since}.",
             "wind": lambda: f"{wind} jusqu'à {kmh}, {where}{'' if seen else since}.",

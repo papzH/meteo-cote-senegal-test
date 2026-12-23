@@ -14,7 +14,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from forecast import gather
-from senegal_weather import audio, radio, site
+from senegal_weather import audio, blend, metar, radio, site, verify
+from senegal_weather.model import NAMES
 from senegal_weather.net import SharedFetcher
 from senegal_weather.places import from_name
 
@@ -53,11 +54,29 @@ def renamed(result: dict, name: str) -> dict:
     return {**result, "place": replace(result["place"], name=name)}
 
 
-def build(out: Path, now: datetime, fetcher, base: str = "", speaker=None, groups=GROUPS, test: bool = True) -> dict:
+def keep_score(path: Path, now: datetime, fetcher) -> str:
+    """Compare yesterday's forecasts with the airports, note today's. Never stops the pages from being built."""
+    state = verify.load(path)
+    try:
+        observed = metar.fetch_stations(now, fetcher)
+        with ThreadPoolExecutor(4) as pool:
+            planned = dict(zip(observed, pool.map(lambda icao: blend.station_forecast(icao, fetcher), observed)))
+        state = verify.update(state, now, observed, planned)
+        verify.save(path, state)
+        return site.score_text(state)
+    except Exception as exc:
+        print(f"[comparaison avec les aéroports : {type(exc).__name__}: {exc}]", file=sys.stderr)
+        return ""
+
+
+def build(out: Path, now: datetime, fetcher, base: str = "", speaker=None, groups=GROUPS, test: bool = True,
+          scores: Path | None = None) -> dict:
     names = [n for _, members in groups for n in members]
     with ThreadPoolExecutor(6) as pool:
         found = pool.map(lambda n: renamed(gather(from_name(n), now, getter=fetcher), n), names)
         results = dict(zip(names, found))
+
+    score = keep_score(scores, now, fetcher) if scores else ""  # after the pages' own requests
 
     for asset in ("style.css", "page.js", "lettrage.woff2", "lettrage-OFL.txt", "icon.svg"):
         write(out / asset, (site.WEB / asset).read_bytes())
@@ -79,7 +98,7 @@ def build(out: Path, now: datetime, fetcher, base: str = "", speaker=None, group
 
     for name in names:  # one bad page must not stop the others; its old version expires by itself
         try:
-            write(out / f"{site.slug(name)}.html", site.place_page(name, results[name], base, audio_for.get(name), test))
+            write(out / f"{site.slug(name)}.html", site.place_page(name, results[name], base, audio_for.get(name), test, score))
         except Exception as exc:
             failed.append(f"{name}: {type(exc).__name__}: {exc}")
     write(out / "radio.html", site.radio_page(entries, now, base, test))
@@ -118,7 +137,7 @@ def main(argv=None) -> int:
     now = datetime.now(timezone.utc)
     fetcher = SharedFetcher(now, ROOT / "data" / "forecasts.json")
     try:
-        results = build(args.out, now, fetcher, base, speaker, test=not args.live)
+        results = build(args.out, now, fetcher, base, speaker, test=not args.live, scores=ROOT / "data" / "scores.json")
     except BuildError as exc:
         print(f"[pages non mises à jour : {exc}]", file=sys.stderr)
         return 1
@@ -126,6 +145,9 @@ def main(argv=None) -> int:
         fetcher.save()
     levels = [r["alert_level"] for r in results.values()]
     print(f"{len(levels)} lieux : " + ", ".join(f"{x} {levels.count(x)}" for x in ("WARNING", "ADVISORY", "UNKNOWN", "NONE")))
+    with_google = sum(r["google"] for r in results.values())
+    models = sorted({NAMES[m] for r in results.values() for m in r["models"]})
+    print(f"Google WeatherNext 3 : {with_google} lieux sur {len(levels)}. Modèles : {', '.join(models) or 'aucun'}")
     if fetcher.reused:
         print(f"{len(fetcher.reused)} prévisions reprises de moins de 6 h", file=sys.stderr)
     for error in sorted({f"{k}: {v}" for r in results.values() for k, v in r["errors"].items()}):

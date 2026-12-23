@@ -87,7 +87,8 @@ def offline(monkeypatch, tmp_path):
     monkeypatch.setattr(forecast, "LOG", tmp_path / "data" / "log.jsonl")
     monkeypatch.setattr(forecast.bulletins, "official", lambda *a: report("UNAVAILABLE"))
     monkeypatch.setattr(forecast.metar, "fetch", fail)
-    monkeypatch.setattr(forecast.model, "fetch_forecast", fail)
+    monkeypatch.setattr(forecast.model, "fetch_google", fail)
+    monkeypatch.setattr(forecast.model, "fetch_centres", fail)
     monkeypatch.setattr(forecast.model, "fetch_marine", fail)
     return monkeypatch
 
@@ -96,7 +97,7 @@ def test_cli_with_every_source_down(offline, capsys):
     assert forecast.main(["16.0", "-17.2", "--json"]) == 0
     data = json.loads(capsys.readouterr().out)
     assert data["alert_level"] == "UNKNOWN"
-    assert {"forecast", "waves", "observation"} <= set(data["errors"])
+    assert {"weathernext", "centres", "waves", "observation"} <= set(data["errors"])
     assert len(forecast.LOG.read_text(encoding="utf-8").splitlines()) == 1
 
 
