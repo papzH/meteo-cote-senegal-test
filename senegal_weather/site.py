@@ -288,6 +288,14 @@ def score_text(state: dict) -> str:
                      '<p class="petit">Comparée aux mesures des aéroports du Sénégal.</p>')
 
 
+def _here(name: str, r) -> str:
+    """The airport can be far inland: give the estimate for the place itself next to the measurement."""
+    o, h = r["observation"], next(iter(r["hours"]), None)
+    if not o or o.distance_km < 10 or r["current"]["basis"] not in ("METAR", "blend") or not h or None in (h["temp_c"], h["wind_kt"]):
+        return ""
+    return f" À {name} même, estimation : {_num(h['temp_c'], 'fr', 0)} °C, vent {h['wind_kt'] * KMH:.0f} km/h."
+
+
 def share_text(name: str, r, url: str = "", test: bool = False) -> str:
     """The WhatsApp message for one place. It carries its own time, because messages get forwarded."""
     mark = "⚠️ " if r["alert_level"] in ("WARNING", "ADVISORY") else ""
@@ -336,7 +344,7 @@ def place_page(name: str, r, base: str = "", audio: tuple[str, str, int] | None 
 {_made(now, until)}
 <div class="frais-seul">
 {_warnings(r)}{_gaps(r)}{_flags(r)}
-<h2>Maintenant</h2><p>{escape(current_text(r, 'fr'))}</p>
+<h2>Maintenant</h2><p>{escape(current_text(r, 'fr') + _here(name, r))}</p>
 {_hours(r)}{listen}
 {f"<h2>24 prochaines heures</h2><p>{escape(next_text(r, 'fr'))}</p>" if r['next_24h'] else ''}
 {f"<h2>À noter</h2><p>{escape(remark)}</p>" if remark else ''}

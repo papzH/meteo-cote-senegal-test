@@ -152,6 +152,13 @@ def test_disagreement_with_the_airport_is_still_reported_after_the_correction():
     assert r["gaps"] == [{"what": "temp_c", "metar": 30.0, "model": 25.0}] and r["corrected"]
 
 
+@pytest.mark.parametrize("km,said", [(28, True), (5, False), (80, False)])
+def test_far_inland_airport_is_not_taken_for_the_place(km, said):
+    r = run(google(temp_c=21.0), centres(), o=obs(km=km, temp_c=27.0))
+    html = unescape(site.place_page("Kayar", r)).replace("\u00a0", " ")
+    assert ("À Kayar même, estimation : 21 °C, vent 19 km/h." in html) == said
+
+
 def test_station_forecast_survives_every_failure():
     assert blend.station_forecast("GOSS", lambda *a: 1 / 0) == []
 
