@@ -1,0 +1,1189 @@
+[
+{
+"name": "Adéane",
+"aliases": [],
+"region": "Ziguinchor",
+"lat": 12.63,
+"lon": -16.0169
+},
+{
+"name": "Amady Ounaré",
+"aliases": [],
+"region": "Matam",
+"lat": 15.3471,
+"lon": -13.0165
+},
+{
+"name": "Bakel",
+"aliases": [],
+"region": "Tambacounda",
+"lat": 14.9024,
+"lon": -12.4594
+},
+{
+"name": "Bambey",
+"aliases": [],
+"region": "Diourbel",
+"lat": 14.7007,
+"lon": -16.4591
+},
+{
+"name": "Bargny",
+"aliases": [],
+"region": "Dakar",
+"lat": 14.6971,
+"lon": -17.2301
+},
+{
+"name": "Bargny Guèdj",
+"aliases": [],
+"region": "Dakar",
+"lat": 14.687,
+"lon": -17.2281
+},
+{
+"name": "Bargny Ngoude",
+"aliases": [],
+"region": "Dakar",
+"lat": 14.6941,
+"lon": -17.2353
+},
+{
+"name": "Bignona",
+"aliases": [],
+"region": "Ziguinchor",
+"lat": 12.8103,
+"lon": -16.2264
+},
+{
+"name": "Birkelane",
+"aliases": [],
+"region": "Kaffrine",
+"lat": 14.1293,
+"lon": -15.7441
+},
+{
+"name": "Bodé",
+"aliases": [],
+"region": "Saint-Louis",
+"lat": 16.4443,
+"lon": -14.3523
+},
+{
+"name": "Bounkiling",
+"aliases": [],
+"region": "Sédhiou",
+"lat": 13.05,
+"lon": -15.7
+},
+{
+"name": "Cap Skirring",
+"aliases": [
+"Cap Skiring"
+],
+"region": "Ziguinchor",
+"lat": 12.3501,
+"lon": -16.7171
+},
+{
+"name": "Dabo",
+"aliases": [],
+"region": "Kolda",
+"lat": 12.8833,
+"lon": -14.4833
+},
+{
+"name": "Dagana",
+"aliases": [],
+"region": "Saint-Louis",
+"lat": 16.4767,
+"lon": -15.6
+},
+{
+"name": "Dakar",
+"aliases": [],
+"region": "Dakar",
+"lat": 14.6937,
+"lon": -17.4441
+},
+{
+"name": "Dara",
+"aliases": [
+"Dahra",
+"Dahra Djoloff"
+],
+"region": "Louga",
+"lat": 15.3484,
+"lon": -15.4799
+},
+{
+"name": "Dembankané",
+"aliases": [],
+"region": "Matam",
+"lat": 15.0889,
+"lon": -12.6998
+},
+{
+"name": "Demette",
+"aliases": [],
+"region": "Saint-Louis",
+"lat": 16.5676,
+"lon": -14.2796
+},
+{
+"name": "Diakhao",
+"aliases": [],
+"region": "Fatick",
+"lat": 14.4632,
+"lon": -16.2894
+},
+{
+"name": "Diamniadio",
+"aliases": [],
+"region": "Dakar",
+"lat": 14.7205,
+"lon": -17.1816
+},
+{
+"name": "Diana Malari",
+"aliases": [],
+"region": "Sédhiou",
+"lat": 12.8483,
+"lon": -15.2497
+},
+{
+"name": "Diaoubé",
+"aliases": [],
+"region": "Kolda",
+"lat": 12.9167,
+"lon": -14.1667
+},
+{
+"name": "Diatar",
+"aliases": [],
+"region": "Saint-Louis",
+"lat": 16.6337,
+"lon": -14.9167
+},
+{
+"name": "Diattakounda",
+"aliases": [],
+"region": "Sédhiou",
+"lat": 12.5697,
+"lon": -15.6842
+},
+{
+"name": "Diawara",
+"aliases": [],
+"region": "Matam",
+"lat": 15.022,
+"lon": -12.5437
+},
+{
+"name": "Diofior",
+"aliases": [],
+"region": "Fatick",
+"lat": 14.1899,
+"lon": -16.6609
+},
+{
+"name": "Diouloulou",
+"aliases": [],
+"region": "Ziguinchor",
+"lat": 13.0501,
+"lon": -16.5998
+},
+{
+"name": "Diourbel",
+"aliases": [],
+"region": "Diourbel",
+"lat": 14.6479,
+"lon": -16.2436
+},
+{
+"name": "Djiffer",
+"aliases": [
+"Djifer"
+],
+"region": "Fatick",
+"lat": 13.935,
+"lon": -16.76,
+"approx": true
+},
+{
+"name": "Dougnane",
+"aliases": [],
+"region": "Thiès",
+"lat": 14.9586,
+"lon": -16.87
+},
+{
+"name": "Démèt",
+"aliases": [],
+"region": "Saint-Louis",
+"lat": 16.5644,
+"lon": -14.2806
+},
+{
+"name": "Elinkine",
+"aliases": [],
+"region": "Ziguinchor",
+"lat": 12.505,
+"lon": -16.66,
+"approx": true
+},
+{
+"name": "Fas",
+"aliases": [],
+"region": "Kaolack",
+"lat": 14.3538,
+"lon": -16.0343
+},
+{
+"name": "Fass Boye",
+"aliases": [],
+"region": "Thiès",
+"lat": 15.26,
+"lon": -16.85,
+"approx": true
+},
+{
+"name": "Fatick",
+"aliases": [],
+"region": "Fatick",
+"lat": 14.3324,
+"lon": -16.4051
+},
+{
+"name": "Foundiougne",
+"aliases": [],
+"region": "Fatick",
+"lat": 14.1227,
+"lon": -16.4692
+},
+{
+"name": "Galoya Toucouleur",
+"aliases": [],
+"region": "Saint-Louis",
+"lat": 16.074,
+"lon": -13.8589
+},
+{
+"name": "Gandiaye",
+"aliases": [],
+"region": "Kaolack",
+"lat": 14.2436,
+"lon": -16.2723
+},
+{
+"name": "Gaé",
+"aliases": [],
+"region": "Saint-Louis",
+"lat": 16.5667,
+"lon": -15.45
+},
+{
+"name": "Goléré",
+"aliases": [],
+"region": "Saint-Louis",
+"lat": 16.2557,
+"lon": -14.1016
+},
+{
+"name": "Gossas Village",
+"aliases": [],
+"region": "Fatick",
+"lat": 14.4841,
+"lon": -16.1138
+},
+{
+"name": "Goudiry",
+"aliases": [],
+"region": "Tambacounda",
+"lat": 14.1815,
+"lon": -12.718
+},
+{
+"name": "Goudomp",
+"aliases": [],
+"region": "Sédhiou",
+"lat": 12.5778,
+"lon": -15.8722
+},
+{
+"name": "Guinguinéo",
+"aliases": [],
+"region": "Kaolack",
+"lat": 14.2695,
+"lon": -15.9451
+},
+{
+"name": "Guédiawaye",
+"aliases": [],
+"region": "Dakar",
+"lat": 14.7745,
+"lon": -17.4021
+},
+{
+"name": "Guédé",
+"aliases": [],
+"region": "Saint-Louis",
+"lat": 16.5384,
+"lon": -14.8041
+},
+{
+"name": "Guéoul",
+"aliases": [],
+"region": "Louga",
+"lat": 15.4833,
+"lon": -16.35
+},
+{
+"name": "Hann",
+"aliases": [],
+"region": "Dakar",
+"lat": 14.72,
+"lon": -17.43,
+"approx": true
+},
+{
+"name": "Haïré Lao",
+"aliases": [],
+"region": "Saint-Louis",
+"lat": 16.397,
+"lon": -14.322
+},
+{
+"name": "Jaxaay Parcelle Niakoul Rap",
+"aliases": [],
+"region": "Dakar",
+"lat": 14.7747,
+"lon": -17.2802
+},
+{
+"name": "Joal",
+"aliases": [
+"Joal-Fadiouth"
+],
+"region": "Thiès",
+"lat": 14.1731,
+"lon": -16.8493
+},
+{
+"name": "Kaffrine",
+"aliases": [],
+"region": "Kaffrine",
+"lat": 14.1059,
+"lon": -15.5508
+},
+{
+"name": "Kafountine",
+"aliases": [],
+"region": "Ziguinchor",
+"lat": 12.93,
+"lon": -16.75,
+"approx": true
+},
+{
+"name": "Kahone",
+"aliases": [],
+"region": "Kaolack",
+"lat": 14.1584,
+"lon": -16.0357
+},
+{
+"name": "Kanel",
+"aliases": [],
+"region": "Matam",
+"lat": 15.4916,
+"lon": -13.1763
+},
+{
+"name": "Kaolack",
+"aliases": [],
+"region": "Kaolack",
+"lat": 14.152,
+"lon": -16.0726
+},
+{
+"name": "Karang Poste",
+"aliases": [],
+"region": "Fatick",
+"lat": 13.6066,
+"lon": -16.4243
+},
+{
+"name": "Kayar",
+"aliases": [
+"Cayar"
+],
+"region": "Thiès",
+"lat": 14.9189,
+"lon": -17.1198
+},
+{
+"name": "Kbombole",
+"aliases": [],
+"region": "Thiès",
+"lat": 14.7667,
+"lon": -16.7
+},
+{
+"name": "Keur Madiabel",
+"aliases": [],
+"region": "Kaolack",
+"lat": 13.8472,
+"lon": -16.0577
+},
+{
+"name": "Keur Médoune",
+"aliases": [],
+"region": "Diourbel",
+"lat": 14.7584,
+"lon": -15.9043
+},
+{
+"name": "Khombole",
+"aliases": [],
+"region": "Thiès",
+"lat": 14.7636,
+"lon": -16.6916
+},
+{
+"name": "Kidira",
+"aliases": [],
+"region": "Tambacounda",
+"lat": 14.4567,
+"lon": -12.2166
+},
+{
+"name": "Kolda",
+"aliases": [],
+"region": "Kolda",
+"lat": 12.8939,
+"lon": -14.9413
+},
+{
+"name": "Kotiari",
+"aliases": [],
+"region": "Tambacounda",
+"lat": 13.9,
+"lon": -13.45
+},
+{
+"name": "Koumpentoum",
+"aliases": [],
+"region": "Tambacounda",
+"lat": 13.9833,
+"lon": -14.5667
+},
+{
+"name": "Koungheul",
+"aliases": [],
+"region": "Kaffrine",
+"lat": 13.9833,
+"lon": -14.8
+},
+{
+"name": "Koungneul Sossé",
+"aliases": [],
+"region": "Kaffrine",
+"lat": 13.9667,
+"lon": -14.8167
+},
+{
+"name": "Kounkané",
+"aliases": [],
+"region": "Kolda",
+"lat": 12.9333,
+"lon": -14.0833
+},
+{
+"name": "Kébémer",
+"aliases": [],
+"region": "Louga",
+"lat": 15.365,
+"lon": -16.4339
+},
+{
+"name": "Kédougou",
+"aliases": [],
+"region": "Kédougou",
+"lat": 12.5556,
+"lon": -12.1808
+},
+{
+"name": "Le Plateau",
+"aliases": [
+"Dakar Plateau"
+],
+"region": "Dakar",
+"lat": 14.6622,
+"lon": -17.4397
+},
+{
+"name": "Linguère",
+"aliases": [],
+"region": "Louga",
+"lat": 15.3953,
+"lon": -15.1193
+},
+{
+"name": "Lompoul-sur-Mer",
+"aliases": [
+"Lompoul"
+],
+"region": "Louga",
+"lat": 15.455,
+"lon": -16.73,
+"approx": true
+},
+{
+"name": "Louga",
+"aliases": [],
+"region": "Louga",
+"lat": 15.6187,
+"lon": -16.2244
+},
+{
+"name": "Madina Wandifa",
+"aliases": [],
+"region": "Sédhiou",
+"lat": 13.0579,
+"lon": -15.6432
+},
+{
+"name": "Malèm Hodar",
+"aliases": [],
+"region": "Kaffrine",
+"lat": 14.0887,
+"lon": -15.292
+},
+{
+"name": "Malèm Niani",
+"aliases": [],
+"region": "Tambacounda",
+"lat": 13.9333,
+"lon": -14.3
+},
+{
+"name": "Marsassoum",
+"aliases": [],
+"region": "Kolda",
+"lat": 12.8275,
+"lon": -15.9806
+},
+{
+"name": "Matam",
+"aliases": [],
+"region": "Matam",
+"lat": 15.6559,
+"lon": -13.2554
+},
+{
+"name": "Mbaké",
+"aliases": [],
+"region": "Diourbel",
+"lat": 14.7903,
+"lon": -15.908
+},
+{
+"name": "Mbeuleukhé",
+"aliases": [],
+"region": "Louga",
+"lat": 15.6487,
+"lon": -15.3492
+},
+{
+"name": "Mboro",
+"aliases": [],
+"region": "Thiès",
+"lat": 15.1405,
+"lon": -16.8868
+},
+{
+"name": "Mbos",
+"aliases": [],
+"region": "Kaolack",
+"lat": 14.3648,
+"lon": -15.7458
+},
+{
+"name": "Mbos Ndiamb",
+"aliases": [],
+"region": "Fatick",
+"lat": 14.4683,
+"lon": -16.067
+},
+{
+"name": "Mbouba",
+"aliases": [],
+"region": "Saint-Louis",
+"lat": 16.19,
+"lon": -14.0156
+},
+{
+"name": "Mbour",
+"aliases": [],
+"region": "Thiès",
+"lat": 14.422,
+"lon": -16.9638
+},
+{
+"name": "Mboyo",
+"aliases": [],
+"region": "Saint-Louis",
+"lat": 16.6364,
+"lon": -14.803
+},
+{
+"name": "Mermoz Boabab",
+"aliases": [],
+"region": "Dakar",
+"lat": 14.7065,
+"lon": -17.4758
+},
+{
+"name": "Missirah",
+"aliases": [],
+"region": "Fatick",
+"lat": 13.68,
+"lon": -16.5,
+"approx": true
+},
+{
+"name": "Médina Gounas",
+"aliases": [],
+"region": "Kolda",
+"lat": 13.1361,
+"lon": -13.7557
+},
+{
+"name": "Médina-Yorofoula",
+"aliases": [],
+"region": "Kolda",
+"lat": 13.3,
+"lon": -14.7167
+},
+{
+"name": "Mékhé",
+"aliases": [],
+"region": "Thiès",
+"lat": 15.1097,
+"lon": -16.6218
+},
+{
+"name": "Ndiagne",
+"aliases": [],
+"region": "Louga",
+"lat": 15.4094,
+"lon": -16.0707
+},
+{
+"name": "Ndiamakouta",
+"aliases": [],
+"region": "Sédhiou",
+"lat": 13.3167,
+"lon": -15.6333
+},
+{
+"name": "Ndiandane",
+"aliases": [],
+"region": "Saint-Louis",
+"lat": 16.5924,
+"lon": -14.9915
+},
+{
+"name": "Ndibène Dahra",
+"aliases": [],
+"region": "Louga",
+"lat": 15.3338,
+"lon": -15.4766
+},
+{
+"name": "Ndioum",
+"aliases": [],
+"region": "Saint-Louis",
+"lat": 16.5129,
+"lon": -14.6471
+},
+{
+"name": "Ndofane",
+"aliases": [],
+"region": "Kaolack",
+"lat": 13.9167,
+"lon": -15.9333
+},
+{
+"name": "Nganda",
+"aliases": [],
+"region": "Kaffrine",
+"lat": 13.8333,
+"lon": -15.4167
+},
+{
+"name": "Ngaparou",
+"aliases": [],
+"region": "Thiès",
+"lat": 14.4642,
+"lon": -17.0562
+},
+{
+"name": "Ngor",
+"aliases": [],
+"region": "Dakar",
+"lat": 14.75,
+"lon": -17.51,
+"approx": true
+},
+{
+"name": "Nguidjlone",
+"aliases": [],
+"region": "Matam",
+"lat": 15.9405,
+"lon": -13.3514
+},
+{
+"name": "Nguékhokh",
+"aliases": [],
+"region": "Thiès",
+"lat": 14.5125,
+"lon": -17.0045
+},
+{
+"name": "Niakoul Rab",
+"aliases": [],
+"region": "Dakar",
+"lat": 14.7842,
+"lon": -17.2736
+},
+{
+"name": "Nioro du Rip",
+"aliases": [],
+"region": "Kaolack",
+"lat": 13.75,
+"lon": -15.8
+},
+{
+"name": "N’diareme limamoulaye",
+"aliases": [],
+"region": "Dakar",
+"lat": 14.7815,
+"lon": -17.3841
+},
+{
+"name": "Odobéré",
+"aliases": [],
+"region": "Matam",
+"lat": 15.5614,
+"lon": -13.0986
+},
+{
+"name": "Oualaldé",
+"aliases": [],
+"region": "Saint-Louis",
+"lat": 16.5063,
+"lon": -14.2037
+},
+{
+"name": "Ouro Sogui",
+"aliases": [
+"Ourossogui"
+],
+"region": "Matam",
+"lat": 15.6059,
+"lon": -13.3223
+},
+{
+"name": "Oussouye",
+"aliases": [],
+"region": "Ziguinchor",
+"lat": 12.485,
+"lon": -16.5469
+},
+{
+"name": "Pal",
+"aliases": [],
+"region": "Saint-Louis",
+"lat": 15.9139,
+"lon": -16.2599
+},
+{
+"name": "Palmarin",
+"aliases": [],
+"region": "Fatick",
+"lat": 14.02,
+"lon": -16.77,
+"approx": true
+},
+{
+"name": "Passy",
+"aliases": [],
+"region": "Fatick",
+"lat": 13.9859,
+"lon": -16.2618
+},
+{
+"name": "Pata",
+"aliases": [],
+"region": "Kolda",
+"lat": 13.4333,
+"lon": -14.95
+},
+{
+"name": "Pikine",
+"aliases": [],
+"region": "Dakar",
+"lat": 14.7646,
+"lon": -17.3907
+},
+{
+"name": "Podor",
+"aliases": [],
+"region": "Saint-Louis",
+"lat": 16.6489,
+"lon": -14.9607
+},
+{
+"name": "Polel Diaoubé",
+"aliases": [],
+"region": "Saint-Louis",
+"lat": 15.2667,
+"lon": -13.0
+},
+{
+"name": "Poponguine",
+"aliases": [
+"Popenguine"
+],
+"region": "Thiès",
+"lat": 14.5573,
+"lon": -17.114
+},
+{
+"name": "Poukham Un",
+"aliases": [],
+"region": "Fatick",
+"lat": 14.3575,
+"lon": -16.4123
+},
+{
+"name": "Pout",
+"aliases": [],
+"region": "Thiès",
+"lat": 14.771,
+"lon": -17.0611
+},
+{
+"name": "Pété",
+"aliases": [],
+"region": "Saint-Louis",
+"lat": 16.108,
+"lon": -13.9497
+},
+{
+"name": "Ranérou",
+"aliases": [],
+"region": "Matam",
+"lat": 15.3,
+"lon": -13.9667
+},
+{
+"name": "Richard-Toll",
+"aliases": [
+"Richard Toll"
+],
+"region": "Saint-Louis",
+"lat": 16.4625,
+"lon": -15.7008
+},
+{
+"name": "Ross-Bétio",
+"aliases": [],
+"region": "Saint-Louis",
+"lat": 16.2733,
+"lon": -16.1378
+},
+{
+"name": "Rosso",
+"aliases": [],
+"region": "Saint-Louis",
+"lat": 16.4203,
+"lon": -15.7983
+},
+{
+"name": "Rufisque",
+"aliases": [],
+"region": "Dakar",
+"lat": 14.7154,
+"lon": -17.2733
+},
+{
+"name": "Rufisque est",
+"aliases": [],
+"region": "Dakar",
+"lat": 14.7162,
+"lon": -17.2728
+},
+{
+"name": "Saint-Louis",
+"aliases": [
+"Ndar",
+"St-Louis",
+"St Louis"
+],
+"region": "Saint-Louis",
+"lat": 16.0179,
+"lon": -16.4896
+},
+{
+"name": "Sali",
+"aliases": [
+"Saly",
+"Saly Portudal"
+],
+"region": "Thiès",
+"lat": 14.4411,
+"lon": -17.0194
+},
+{
+"name": "Salémata",
+"aliases": [],
+"region": "Kédougou",
+"lat": 12.6285,
+"lon": -12.8166
+},
+{
+"name": "Samine Escale",
+"aliases": [],
+"region": "Sédhiou",
+"lat": 12.4942,
+"lon": -15.6314
+},
+{
+"name": "Sangalkam",
+"aliases": [],
+"region": "Dakar",
+"lat": 14.7802,
+"lon": -17.2276
+},
+{
+"name": "Saraya",
+"aliases": [],
+"region": "Kédougou",
+"lat": 12.8317,
+"lon": -11.7538
+},
+{
+"name": "Saré Yoba Diéga",
+"aliases": [],
+"region": "Kolda",
+"lat": 12.7658,
+"lon": -15.1075
+},
+{
+"name": "Sibassor",
+"aliases": [],
+"region": "Kaolack",
+"lat": 14.1865,
+"lon": -16.1595
+},
+{
+"name": "Sintiou Bamambé",
+"aliases": [],
+"region": "Matam",
+"lat": 15.3674,
+"lon": -13.1347
+},
+{
+"name": "Sokone",
+"aliases": [],
+"region": "Fatick",
+"lat": 13.8782,
+"lon": -16.3682
+},
+{
+"name": "Somone",
+"aliases": [],
+"region": "Thiès",
+"lat": 14.4865,
+"lon": -17.0752
+},
+{
+"name": "Soubalo Mbouba",
+"aliases": [],
+"region": "Saint-Louis",
+"lat": 16.2005,
+"lon": -14.0108
+},
+{
+"name": "Soum",
+"aliases": [],
+"region": "Fatick",
+"lat": 14.0818,
+"lon": -16.4813
+},
+{
+"name": "Sébikhotane",
+"aliases": [],
+"region": "Dakar",
+"lat": 14.7452,
+"lon": -17.1378
+},
+{
+"name": "Sédhiou",
+"aliases": [],
+"region": "Sédhiou",
+"lat": 12.7081,
+"lon": -15.5569
+},
+{
+"name": "Sélikénié",
+"aliases": [],
+"region": "Kolda",
+"lat": 12.7,
+"lon": -14.7333
+},
+{
+"name": "Sémé",
+"aliases": [],
+"region": "Matam",
+"lat": 15.1942,
+"lon": -12.9448
+},
+{
+"name": "Séndou",
+"aliases": [],
+"region": "Dakar",
+"lat": 14.6719,
+"lon": -17.2048
+},
+{
+"name": "Tambacounda",
+"aliases": [],
+"region": "Tambacounda",
+"lat": 13.7707,
+"lon": -13.6673
+},
+{
+"name": "Tanaf",
+"aliases": [],
+"region": "Sédhiou",
+"lat": 12.6497,
+"lon": -15.4261
+},
+{
+"name": "Thiadiaye",
+"aliases": [],
+"region": "Thiès",
+"lat": 14.4204,
+"lon": -16.7026
+},
+{
+"name": "Thilogne",
+"aliases": [],
+"region": "Matam",
+"lat": 15.9239,
+"lon": -13.6578
+},
+{
+"name": "Thiès",
+"aliases": [],
+"region": "Thiès",
+"lat": 14.7894,
+"lon": -16.926
+},
+{
+"name": "Thiès Nones",
+"aliases": [],
+"region": "Thiès",
+"lat": 14.7833,
+"lon": -16.9667
+},
+{
+"name": "Tilogne Tokossel",
+"aliases": [],
+"region": "Matam",
+"lat": 15.9667,
+"lon": -13.6
+},
+{
+"name": "Tionk Essil",
+"aliases": [],
+"region": "Ziguinchor",
+"lat": 12.7856,
+"lon": -16.5217
+},
+{
+"name": "Tivaouane",
+"aliases": [],
+"region": "Thiès",
+"lat": 14.9519,
+"lon": -16.8152
+},
+{
+"name": "Tiébo",
+"aliases": [],
+"region": "Diourbel",
+"lat": 14.6333,
+"lon": -16.2333
+},
+{
+"name": "Touba",
+"aliases": [],
+"region": "Diourbel",
+"lat": 14.8623,
+"lon": -15.8753
+},
+{
+"name": "Toubab Dialaw",
+"aliases": [],
+"region": "Dakar",
+"lat": 14.6,
+"lon": -17.15,
+"approx": true
+},
+{
+"name": "Toubacouta",
+"aliases": [],
+"region": "Fatick",
+"lat": 13.78,
+"lon": -16.47,
+"approx": true
+},
+{
+"name": "Vélingara",
+"aliases": [],
+"region": "Kolda",
+"lat": 13.15,
+"lon": -14.1167
+},
+{
+"name": "Waoundé",
+"aliases": [],
+"region": "Matam",
+"lat": 15.2637,
+"lon": -12.8682
+},
+{
+"name": "Warang",
+"aliases": [],
+"region": "Thiès",
+"lat": 14.3735,
+"lon": -16.9437
+},
+{
+"name": "Yoff",
+"aliases": [],
+"region": "Dakar",
+"lat": 14.7467,
+"lon": -17.49
+},
+{
+"name": "Ziguinchor",
+"aliases": [],
+"region": "Ziguinchor",
+"lat": 12.568,
+"lon": -16.2733
+}
+]

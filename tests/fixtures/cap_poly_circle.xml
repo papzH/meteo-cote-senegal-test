@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/xsl" href="https://cap-sources.s3.amazonaws.com/sn-anacim-fr/alert-style.xsl" ?>
+<cap:alert xmlns:cap="urn:oasis:names:tc:emergency:cap:1.2">
+  <cap:identifier>urn:oid:2.49.0.1.686.0.2026.4.29.21.42.8</cap:identifier>
+  <cap:sender>previsionanacim@anacim.sn</cap:sender>
+  <cap:sent>2026-04-29T21:42:08-00:00</cap:sent>
+  <cap:status>Actual</cap:status>
+  <cap:msgType>Alert</cap:msgType>
+  <cap:scope>Public</cap:scope>
+  <cap:info>
+    <cap:language>fr</cap:language>
+    <cap:category>Met</cap:category>
+    <cap:event>Canicule</cap:event>
+    <cap:responseType>Prepare</cap:responseType>
+    <cap:urgency>Immediate</cap:urgency>
+    <cap:severity>Moderate</cap:severity>
+    <cap:certainty>Likely</cap:certainty>
+    <cap:eventCode>
+      <cap:valueName>OET:v1.2</cap:valueName>
+      <cap:value>OET-100</cap:value>
+    </cap:eventCode>
+    <cap:onset>2026-04-29T00:00:00+00:00</cap:onset>
+    <cap:expires>2026-05-05T00:00:00+00:00</cap:expires>
+    <cap:senderName>ANACIM</cap:senderName>
+    <cap:headline>Risques de Vague de Chaleur</cap:headline>
+    <cap:description>En raison d’une hausse progressive des températures maximales, atteignant 43 à 45°C, une vague de chaleur modérée à sévère est attendue au cours de cette semaine. Ainsi, les zones les plus concernées seront les régions de Matam, Tambacounda, Kédougou et Kolda, ainsi que les localités de Linguère et Podor. Par ailleurs, les pics de chaleur les plus intenses sont prévus durant le week-end.</cap:description>
+    <cap:instruction>Il est recommandé de limiter l’exposition au soleil, de s’hydrater régulièrement et de suivre les consignes sanitaires ; par ailleurs, une attention particulière doit être accordée aux personnes vulnérables et atteintes de maladies chroniques, surtout dans les zones à risque.</cap:instruction>
+    <cap:web>https://www.anacim.sn/IMG/pdf/bulletin_vague_chaleur_avril_2026_008.pdf</cap:web>
+    <cap:contact>previsionanacim@anacim.sn</cap:contact>
+    <cap:area>
+      <cap:areaDesc>Sud-est et Nord-est</cap:areaDesc>
+      <cap:polygon>16.5520,-14.2822 15.7500,-14.9854 14.6686,-15.1831 13.7527,-15.2051 12.7047,-14.5679 12.6832,-13.3154 12.3615,-12.2827 12.4688,-11.3818 13.3682,-11.6016 13.7100,-12.0630 14.2218,-12.0190 14.7324,-12.1948 15.4749,-13.0518 16.1092,-13.4033 16.5520,-14.2822</cap:polygon>
+      <cap:circle>16.551961722,-14.282226563 0</cap:circle>
+    </cap:area>
+  </cap:info>
+</cap:alert>
+

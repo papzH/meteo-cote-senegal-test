@@ -1,0 +1,53 @@
+@font-face{font-family:Lettrage;src:url(lettrage.woff2) format("woff2");font-display:swap}
+:root{color-scheme:light;--encre:#0a2540;--ecume:#eef4f8;--lagon:#14639e;--jaune:#ffc524;--rouge:#c4122f;--gris:#50616f;--trait:#c3d1db;--vert:#17843b}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--encre);font:1.0625rem/1.5 system-ui,-apple-system,Roboto,"Noto Sans",sans-serif}
+main,.haut,footer{max-width:40rem;margin:0 auto;padding:0 1.125rem}
+a{color:var(--lagon);text-underline-offset:.18em}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--lagon);outline-offset:3px}
+h1,h2,.niveau{font-family:Lettrage,system-ui,sans-serif;font-weight:400;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:2.375rem}h2{font-size:1.4375rem;margin:2.25rem 0 .625rem}
+h3{font-size:1.0625rem;margin:1.25rem 0 .25rem}p{margin:.4rem 0}
+.haut{display:flex;justify-content:space-between;gap:1rem;padding-top:.5rem;padding-bottom:.5rem}
+.haut a{padding:.375rem 0}
+.essai{position:sticky;top:0;z-index:1;margin:0;padding:.5rem 1.125rem;background:var(--encre);color:#fff;font-weight:700;text-align:center;line-height:1.3}
+/* The hull: the one loud thing on the page. */
+.coque{--peinture:var(--lagon);--texte:#fff;color:var(--texte)}
+.coque .bord{background:var(--peinture)}
+.coque .bord>div{max-width:40rem;margin:0 auto;padding:1.25rem 1.125rem .5rem}
+.coque svg{display:block;width:100%;height:4.25rem}
+.coque .fond{fill:var(--peinture)}
+.niveau{font-size:1.75rem;margin-top:.5rem}
+.WARNING{--peinture:var(--rouge)}.ADVISORY{--peinture:var(--jaune);--texte:var(--encre)}
+.UNKNOWN{--peinture:#dfe6eb;--texte:var(--encre)}.PERIME{--peinture:var(--encre)}
+.etabli{color:var(--gris);margin-top:.75rem}
+.danger{border-left:.5rem solid var(--rouge);padding:.125rem 0 .125rem .875rem;margin:1rem 0}
+.danger.prudence{border-color:var(--jaune)}
+.danger p:first-child{font-weight:700;font-size:1.1875rem;line-height:1.3;margin-top:0}
+.source,.petit{color:var(--gris);font-size:.9375rem}
+.manque{background:var(--ecume);padding:.75rem .875rem;margin:1rem 0}
+.drapeaux{display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem;list-style:none;padding:0;margin:.75rem 0}
+.drapeaux li{font-size:.9375rem;line-height:1.25;overflow-wrap:anywhere;hyphens:auto}
+.drapeaux svg{display:block;width:3rem;height:3rem;margin-bottom:.25rem}
+.drapeaux b{display:block}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:.5rem .375rem;border-bottom:1px solid var(--trait)}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+thead th{font-size:.9375rem;line-height:1.25;vertical-align:bottom}tbody th{font-weight:400}
+td.r,td.j{font-weight:700}td.r{background:var(--rouge);color:#fff}td.j{background:var(--jaune)}
+audio{width:100%;margin:.5rem 0}
+.bouton{display:flex;align-items:center;justify-content:center;gap:.625rem;width:100%;min-height:3.25rem;padding:.625rem 1rem;border:0;border-radius:.5rem;background:#0b6b45;color:#fff;font:700 1.0625rem/1.25 system-ui,-apple-system,Roboto,sans-serif;text-decoration:none;cursor:pointer;margin:.625rem 0}
+.bouton.second{background:#fff;color:var(--encre);box-shadow:inset 0 0 0 2px var(--encre)}
+.bouton svg{width:1.5rem;height:1.5rem;flex:none}
+.barre{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--trait);padding:.25rem 1.125rem;max-width:40rem;margin:1.5rem auto 0}
+.lieux{list-style:none;padding:0;margin:0}
+.lieux a{display:flex;align-items:center;gap:.75rem;min-height:3rem;padding:.375rem 0;border-bottom:1px solid var(--trait);color:inherit;text-decoration:none;font-weight:600}
+.lieux span{margin-left:auto;font-weight:700;padding:.125rem .5rem;font-size:.9375rem;text-align:right}
+.lieux .WARNING{background:var(--rouge);color:#fff}.lieux .ADVISORY{background:var(--jaune)}
+.lieux .UNKNOWN{background:#dfe6eb;font-weight:400}.lieux .NONE{color:var(--lagon);font-weight:400}
+.script{background:var(--ecume);padding:1rem 1.125rem;font-size:1.25rem;line-height:1.6}
+.script p{margin:0 0 .5rem}
+details{margin:.5rem 0}summary{cursor:pointer;padding:.5rem 0;font-weight:600}
+footer{padding-top:1.5rem;padding-bottom:2rem;color:var(--gris);font-size:.9375rem}
+.perime-seul{display:none}.perime .perime-seul{display:block}.perime .frais-seul{display:none!important}
+@media print{.haut,.barre,.bouton,audio{display:none!important}}

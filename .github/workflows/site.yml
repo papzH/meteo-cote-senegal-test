@@ -1,0 +1,71 @@
+name: Site
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"   # twice an hour, away from the busiest minutes
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+jobs:
+  site:
+    if: ${{ !github.event.repository.private }}   # the free plan cannot publish from a private repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-web.txt
+
+      - name: Keep the French voice
+        uses: actions/cache@v6
+        with:
+          path: voice
+          key: voice-siwis-1
+
+      # The previous site, so that recent recordings stay available and a recent forecast can be reused.
+      - name: Keep the previous site
+        uses: actions/cache@v6
+        with:
+          path: |
+            site
+            data
+          key: site-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: site-
+
+      - uses: actions/configure-pages@v6
+        id: pages
+
+      # Marked as a test everywhere. Add --live only once ANACIM has agreed.
+      - name: Build
+        id: build
+        continue-on-error: true   # the pages that worked are still published
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+        run: python build_site.py --install-voice --url "$SITE_URL"
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - uses: actions/deploy-pages@v5
+        id: deploy
+
+      - name: Say so if some pages could not be updated
+        if: steps.build.outcome == 'failure'
+        run: exit 1

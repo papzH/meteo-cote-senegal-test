@@ -1,0 +1,10 @@
+__pycache__/
+.pytest_cache/
+/data/
+/site/
+/voice
+
+# ANACIM's own documents: not to be republished here until ANACIM agrees
+/tests/fixtures/peche.pdf
+/tests/fixtures/avis.pdf
+/tests/fixtures/bulletin_24h.txt

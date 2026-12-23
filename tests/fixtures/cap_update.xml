@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/xsl" href="https://cap-sources.s3.amazonaws.com/sn-anacim-fr/alert-style.xsl" ?>
+<cap:alert xmlns:cap="urn:oasis:names:tc:emergency:cap:1.2">
+  <cap:identifier>urn:oid:2.49.0.1.686.0.2023.4.19.16.53.8</cap:identifier>
+  <cap:sender>previsionsenegal@anacim.sn</cap:sender>
+  <cap:sent>2023-04-19T16:53:08-00:00</cap:sent>
+  <cap:status>Actual</cap:status>
+  <cap:msgType>Update</cap:msgType>
+  <cap:scope>Public</cap:scope>
+  <cap:references>previsionsenegal@anacim.sn,urn:oid:2.49.0.1.686.0.2023.4.19.14.16.54,2023-04-19T14:16:54-00:00 previsionsenegal@anacim.sn,urn:oid:2.49.0.1.686.0.2023.4.17.13.11.4,2023-04-17T13:11:04-00:00</cap:references>
+  <cap:info>
+    <cap:language>fr</cap:language>
+    <cap:category>Met</cap:category>
+    <cap:event>Vents forts</cap:event>
+    <cap:responseType>Avoid</cap:responseType>
+    <cap:urgency>Immediate</cap:urgency>
+    <cap:severity>Moderate</cap:severity>
+    <cap:certainty>Likely</cap:certainty>
+    <cap:onset>2023-04-19T15:00:00-00:00</cap:onset>
+    <cap:expires>2023-04-21T18:00:00-00:00</cap:expires>
+    <cap:senderName>ANACIM</cap:senderName>
+    <cap:headline>Alerte de Vent fort sur les côtes sénégalaises</cap:headline>
+    <cap:description>Vents forts de secteur Nord pouvant dépasser 40Km/h en cours sur Petite Côte, Dakar et Casamance jusqu’au Vendredi 21 Avril 2023 à 18 heures.</cap:description>
+    <cap:instruction>Soyez très vigilants, les phénomènes dangereux prévus pourraient occasionner des accidents en mer ; tenez-vous au courant de l'évolution de la situation et suivez les conseils de sécurité émis par les pouvoirs publics.</cap:instruction>
+    <cap:web>http://www.anacim.sn</cap:web>
+    <cap:contact>previsionsenegal@anacim.sn</cap:contact>
+    <cap:area>
+      <cap:areaDesc>Dakar, Petite Côte et Casamance</cap:areaDesc>
+      <cap:polygon>14.8034,-17.6221 14.7184,-18.0396 14.4207,-18.3691 14.0800,-18.6768 13.5893,-18.8306 13.0761,-18.7427 12.6477,-18.5889 12.2830,-18.3691 12.0823,-17.9517 12.1112,-17.4902 12.2971,-16.9849 12.6403,-16.8750 12.8048,-16.8311 12.9691,-16.7871 13.4397,-16.7871 13.7954,-16.7212 14.0726,-16.7871 14.3356,-16.8750 14.6334,-17.1167 14.8034,-17.4023 14.8034,-17.4023 14.8034,-17.6221</cap:polygon>
+    </cap:area>
+  </cap:info>
+</cap:alert>
+

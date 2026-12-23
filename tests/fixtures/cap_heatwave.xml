@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/xsl" href="https://cap-sources.s3.amazonaws.com/sn-anacim-fr/alert-style.xsl" ?>
+<cap:alert xmlns:cap="urn:oasis:names:tc:emergency:cap:1.2">
+  <cap:identifier>urn:oid:2.49.0.1.686.0.2023.4.26.12.23.8</cap:identifier>
+  <cap:sender>previsionsenegal@anacim.sn</cap:sender>
+  <cap:sent>2023-04-26T12:23:08-00:00</cap:sent>
+  <cap:status>Actual</cap:status>
+  <cap:msgType>Alert</cap:msgType>
+  <cap:scope>Public</cap:scope>
+  <cap:info>
+    <cap:language>fr</cap:language>
+    <cap:category>Met</cap:category>
+    <cap:event>Vagues de Chaleur</cap:event>
+    <cap:responseType>Prepare</cap:responseType>
+    <cap:urgency>Immediate</cap:urgency>
+    <cap:severity>Severe</cap:severity>
+    <cap:certainty>Likely</cap:certainty>
+    <cap:onset>2023-04-26T12:00:00-00:00</cap:onset>
+    <cap:expires>2023-05-02T12:00:00-00:00</cap:expires>
+    <cap:senderName>ANACIM</cap:senderName>
+    <cap:headline>Alerte de Vagues de Chaleur et Impacts Sanitaires</cap:headline>
+    <cap:description>Des températures élevées de 43 à 45°C sont attendues dans les localités Sud-est (Kédougou, Tambacounda) et Nord-est (Matam et Podor) durant la période du 26 avril au 02 Mai 2023.
+Ces pics de températures journalières entraineront un risque modéré de vagues de chaleur.</cap:description>
+    <cap:instruction>Des coups de chaleur et un sentiment d’inconfort seront ressentis dans les localités de Tambacounda, Kédougou, Matam et Podor. 
+Un suivi régulier des personnes vulnérables est recommandé.
+Rester à l'abri et écouter les médias locaux pour plus d'informations des autorités locales.</cap:instruction>
+    <cap:web>http://www.anacim.sn</cap:web>
+    <cap:contact>previsionsenegal@anacim.sn</cap:contact>
+    <cap:area>
+      <cap:areaDesc>Localités Sud-est et Nord-est</cap:areaDesc>
+      <cap:polygon>16.5803,-14.3481 16.1936,-14.6558 16.0036,-14.8096 15.8345,-14.8755 15.5172,-15.0073 15.1994,-14.9854 15.0933,-14.9854 15.0085,-14.9634 14.9236,-14.9194 14.8386,-14.8755 14.6899,-14.8096 14.4772,-14.6558 14.3495,-14.4360 13.6533,-13.4473 13.4183,-13.0737 13.3542,-12.6343 13.3115,-12.3267 13.3756,-11.9092 13.7387,-12.0410 14.0587,-11.9971 14.3994,-12.1069 14.7609,-12.2168 15.0158,-12.4585 15.2067,-12.7222 15.4821,-12.9639 15.6938,-13.2275 15.9897,-13.3813 16.1375,-13.6890 16.3485,-13.9966 16.3485,-13.9307 16.5803,-14.3481</cap:polygon>
+    </cap:area>
+  </cap:info>
+</cap:alert>
+
