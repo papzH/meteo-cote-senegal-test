@@ -6,8 +6,8 @@ from html import unescape
 import build_site
 import pytest
 import test_bulletins as real
-from helpers import alert, hours, obs, report, waves
-from senegal_weather import radio, site
+from helpers import alert, hours, obs, report, sky_with, waves
+from senegal_weather import clouds, radio, site
 from senegal_weather.fuse import fuse
 from senegal_weather.places import from_name
 from test_radio import NOW, now_rows, result
@@ -105,17 +105,19 @@ GROUPS = [("Grande Côte", ["Kayar", "Fass Boye"]), ("Intérieur", ["Touba"])]
 
 @pytest.fixture
 def built(monkeypatch, tmp_path):
-    def fake(place, now, getter=None):
-        return fuse(place, now, report(), obs(), now_rows(hours()), now_rows(waves()) if place.marine else None)
+    def fake(place, now, getter=None, sky=None):
+        return fuse(place, now, report(), obs(), now_rows(hours()), now_rows(waves()) if place.marine else None,
+                    sky=clouds.near(sky(), place) if sky else None)
     monkeypatch.setattr(build_site, "gather", fake)
-    return lambda now=NOW: build_site.build(tmp_path, now, None, URL, Voice(), GROUPS) and tmp_path
+    return lambda now=NOW, sky=None: build_site.build(tmp_path, now, None, URL, Voice(), GROUPS, sky=sky) and tmp_path
 
 
-def test_whole_site(built):
-    out = built()
+@pytest.mark.parametrize("sky", [None, sky_with(), sky_with((14.92, -16.9))])
+def test_whole_site(built, sky):
+    out = built(sky=sky)
     files = {p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file()}
     pages = {f for f in files if f.endswith(".html")}
-    assert pages == {"index.html", "radio.html", "kayar.html", "fass-boye.html", "touba.html"}
+    assert pages == {"index.html", "radio.html", "nuages.html", "kayar.html", "fass-boye.html", "touba.html"}
     for name in pages:  # every local link leads somewhere
         html = (out / name).read_text(encoding="utf-8")
         for link in re.findall(r'(?:href|src|data-audio)="([^":#]+)"', html):
@@ -132,7 +134,7 @@ def test_test_site_says_so_everywhere(built, monkeypatch, tmp_path, test):
         assert ("Site de test. Ne l'utilisez pas" in html) == test
         assert ("<title>TEST. " in html) == ('content="noindex"' in html) == test
         links = [urllib.parse.unquote(x) for x in re.findall(r'https://wa\.me/\?text=([^"]+)', html)]
-        assert all(("TEST" in x) == test for x in links) and (links or file.name == "index.html")
+        assert all(("TEST" in x) == test for x in links) and (links or file.name in ("index.html", "nuages.html"))
         assert ("À diffuser avant" in html) == (not test and file.name == "radio.html")
         assert "Ne plus diffuser" not in html or not test
     assert len(spoken) == 2
@@ -144,6 +146,7 @@ def test_test_site_says_so_everywhere(built, monkeypatch, tmp_path, test):
 def test_marks_can_only_be_removed_on_purpose(monkeypatch, tmp_path):
     seen = []
     monkeypatch.setattr(build_site.model, "prefetch", lambda *a: None)
+    monkeypatch.setattr(build_site.clouds, "fetch", lambda now: 1 / 0)  # no picture: the pages are still built
     monkeypatch.setattr(build_site, "build", lambda *a, test, **k: seen.append(test) or {})
     for args in ([], ["--live"]):
         build_site.main(["--no-audio", "--out", str(tmp_path), *args])
@@ -157,6 +160,44 @@ def test_old_audio_stays_until_it_expires(built):
     assert len(list((out / "audio").iterdir())) == 4
     built(NOW + timedelta(hours=4))
     assert len(list((out / "audio").iterdir())) == 4  # the first two are gone
+
+
+def test_storm_cloud_on_every_message(built):
+    out = built(sky=sky_with((14.92, -16.9)))  # 20 km east of Kayar
+    read = lambda name: unescape((out / name).read_text(encoding="utf-8")).replace("\u00a0", " ")
+    html = read("kayar.html")
+    assert 'class="coque frais-seul ADVISORY"' in html
+    assert re.search(r"Nuages d'orage vus par satellite, à \d+ km à l'est", html) and "Satellite GOES-19 de la NOAA" in html
+    assert "Une ligne de grains peut avancer" in html and "Signal automatique, non officiel" in html
+    assert re.search(r"- Nuages d'orage vus par satellite, à \d+ km à l'est, image de 16 h 54.* non officiel\)", message(html).replace("\u00a0", " "))
+    assert "Nuages d'orage vus par satellite à 16 heures 54" in read("radio.html")
+    seen = read("nuages.html")
+    assert "Nuages d'orage près de" in seen and 'href="kayar.html"' in seen and "km, est" in seen
+
+
+def test_no_storm_cloud_is_not_called_safe(built):
+    out = built(sky=sky_with())
+    html = unescape((out / "kayar.html").read_text(encoding="utf-8")).replace("\u00a0", " ")
+    assert "aucun nuage d'orage vu à moins de 100 km. Un orage peut se former" in html
+    seen = unescape((out / "nuages.html").read_text(encoding="utf-8")).lower()
+    assert "un orage peut se former" in seen and "sans danger" not in seen.split("<footer>")[0] and "aucune alerte" not in seen.split("<footer>")[0]
+
+
+def test_missing_picture_is_said(built):
+    out = built()
+    assert "Image satellite indisponible" in (out / "kayar.html").read_text(encoding="utf-8")
+    seen = unescape((out / "nuages.html").read_text(encoding="utf-8"))
+    assert "Image satellite indisponible" in seen and "Un orage peut exister" in seen and "<image" not in seen
+
+
+def test_cloud_page_expires_two_hours_after_the_picture_and_old_pictures_go(built):
+    from dataclasses import replace
+    old = sky_with()
+    out = built(sky=old)
+    assert f'data-limite="{int((old.time + timedelta(hours=2)).timestamp())}"' in (out / "nuages.html").read_text(encoding="utf-8")
+    later = timedelta(hours=4)
+    built(NOW + later, sky=replace(old, time=old.time + later))
+    assert [p.name for p in (out / "images").iterdir()] == [site.picture_name(replace(old, time=old.time + later))]
 
 
 def test_one_broken_page_does_not_stop_the_others(built, monkeypatch, tmp_path):

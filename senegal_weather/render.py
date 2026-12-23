@@ -196,6 +196,34 @@ def anacim_text(r, lang) -> str:
     return t["anacim"][a.status].format(docs=", ".join(docs) or "?", detail=a.detail)
 
 
+def _how_far(h, lang) -> str:
+    if h["km"] < 10:
+        return "au-dessus ou tout près" if lang == "fr" else "overhead or very near"
+    where = _direction(h["direction_deg"], lang)
+    if lang == "fr":
+        to = "à l'" if where in ("est", "ouest") else "au "
+        return f"à {h['km']} km {to}{where}"
+    return f"{h['km']} km to the {where}"
+
+
+def storm_cloud(h, lang) -> str:
+    """'nuages d'orage vus par satellite, à 35 km à l'est', for a storm the satellite shows."""
+    return f"{'nuages d' + chr(39) + 'orage vus par satellite' if lang == 'fr' else 'storm clouds seen by satellite'}, {_how_far(h, lang)}"
+
+
+def satellite_text(r, lang) -> str:
+    """Never reassuring: seeing no storm cloud says nothing about the next hour."""
+    sky, fr = r["satellite"], lang == "fr"
+    if not sky:
+        return ("Image satellite indisponible : les nuages d'orage n'ont pas pu être vérifiés." if fr
+                else "No satellite picture: storm clouds could not be checked.")
+    head = f"Satellite, {sky['time']:%H:%M} UTC{' :' if fr else ':'} "
+    if sky["storm"]:
+        return head + ("nuages d'orage " if fr else "storm clouds ") + _how_far(sky["storm"], lang) + "."
+    return head + ("aucun nuage d'orage vu à moins de 100 km. Un orage peut se former en moins d'une heure." if fr
+                   else "no storm cloud seen within 100 km. A storm can form in less than an hour.")
+
+
 def models_text(h, lang) -> str:
     """How many models say so: ', 3 modèles sur 6'."""
     if h["official"] or h["source"] != "model" or not h.get("of"):
@@ -252,6 +280,7 @@ def to_json(r, lang, summary, writer) -> dict:
                           "bulletins": [{"name": d.name, "state": d.state, "valid_from": _iso(d.valid_from),
                                          "valid_to": _iso(d.valid_to), "title": d.title, "detail": d.detail} for d in a.docs],
                           "elsewhere": [{"headline": e.headline, "area": e.area, "expires": _iso(e.expires)} for e in a.elsewhere]},
+        "satellite": r["satellite"] and {**r["satellite"], "time": _iso(r["satellite"]["time"])},
         "current": r["current"], "next_24h": r["next_24h"], "sea": r["sea"],
         "hourly": [{**h, "time": _iso(h["time"]), "signals": {k: v[0] for k, v in h["signals"].items()}} for h in r["hours"]],
         "models": {NAMES[m]: v for m, v in r["models"].items()},
@@ -302,6 +331,9 @@ def to_text(r, lang, summary) -> str:
         out += ["[Wolof : brouillon non vérifié, le texte français fait foi]"] + words
     out += _official_lines(r, lang)
     for h in (h for h in r["hazards"] if not h["official"]):
+        if h["source"] == "satellite":
+            out.append(f"!  {t['level'][h['level']].capitalize()} : {storm_cloud(h, lang)}. {t['auto']}.")
+            continue
         value = "" if h["value"] is None else f" {_wind(h['value'], lang) if h['unit'] == 'kt' else _num(h['value'], lang) + ' ' + h['unit']}"
         when = f", {_hour(h['at'], lang)}" if h["at"] else ""
         if h.get("starts") and h["starts"] != h["at"]:
@@ -312,7 +344,8 @@ def to_text(r, lang, summary) -> str:
     out.append("")
     if p.marine:
         out.append(f"{t['sea']} : {sea_text(r, lang)}")
-    out += [f"{t['now']} : {summary['current_conditions']}", f"{t['next']} : {summary['next_24h']}"]
+    out += [f"{t['now']} : {summary['current_conditions']}", satellite_text(r, lang),
+            f"{t['next']} : {summary['next_24h']}"]
     if notes(r, lang):
         out.append(("À noter" if lang == "fr" else "Note") + f" : {notes(r, lang)}")
     if r["anacim"].elsewhere:

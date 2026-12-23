@@ -46,6 +46,23 @@ def get(url: str, params: dict | None = None, timeout: float = 15) -> bytes:
     return body
 
 
+def get_range(url: str, start: int, end: int, timeout: float = 25) -> bytes:
+    """Bytes start to end (end not included) of a large file."""
+    if not url.startswith("https://"):
+        raise SourceError(f"refused non-HTTPS address: {url}")
+    request = urllib.request.Request(url, headers={"User-Agent": "senegal-forecast/1.0", "Range": f"bytes={start}-{end - 1}"})
+    for attempt in (1, 2):
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                body = response.read(end - start + 1) if response.status == 206 else b""
+            if len(body) == end - start:
+                return body
+            problem = "the server did not send the part asked for"
+        except (OSError, ValueError) as exc:  # HTTPError and timeouts are OSErrors
+            problem = str(exc)
+    raise SourceError(problem)
+
+
 def get_json(url: str, params: dict | None = None, getter=get):
     body = getter(url, params)
     if not body.strip():
@@ -60,15 +77,17 @@ class SharedFetcher:
     """For building many pages at once: each address is downloaded once.
 
     Forecasts are also kept on disk. If the service refuses, one up to 6 h old is reused: it carries
-    its own hours, so it is still right, only a little less fresh. Warnings are never reused."""
+    its own hours, so it is still right, only a little less fresh. Airport reports too: they carry their own time, and
+    one over 2 h old is ignored. Warnings are never reused."""
 
     MAX_REUSE = timedelta(hours=6)
     FRESH = timedelta(minutes=110)  # models run every 6 hours: asking more often only uses up the daily allowance
 
     PLACES = 50  # per request
 
-    def __init__(self, now: datetime, store: Path | None = None, keep=("open-meteo.com",), getter=get):
-        self.now, self.store, self.keep, self.getter = now, store, keep, getter
+    def __init__(self, now: datetime, store: Path | None = None, keep=("open-meteo.com", "aviationweather.gov"), getter=get,
+                 wait=time.sleep):
+        self.now, self.store, self.keep, self.getter, self.wait = now, store, keep, getter, wait
         self.results, self.locks, self.guard = {}, {}, threading.Lock()
         self.refused: set[str] = set()  # hosts that said "limit reached": leave them alone for this run
         self.refusal = ""
@@ -126,17 +145,27 @@ class SharedFetcher:
             raise result
         return result
 
+    def _ask(self, url, params, timeout):
+        """A fault on the way or in the service often lasts a moment only: ask once more. A refusal stays a refusal."""
+        try:
+            return self.getter(url, params, timeout)
+        except SourceError as exc:
+            if "HTTP 4" in str(exc):
+                raise
+        self.wait(5)
+        return self.getter(url, params, timeout)
+
     def _load(self, key, url, params, timeout):
         host = urllib.parse.urlsplit(url).hostname or ""
         keep = host.endswith(self.keep)
         old = self.saved.get(key) if keep else None
         taken = datetime.fromisoformat(old["time"]) if old else None
-        if keep and (body := self._fresh(key)) is not None:
+        if host.endswith("open-meteo.com") and (body := self._fresh(key)) is not None:
             return body
         try:
             if host in self.refused:
                 raise SourceError(self.refusal)
-            body = self.getter(url, params, timeout)
+            body = self._ask(url, params, timeout)
         except SourceError as exc:
             if "HTTP 429" in str(exc):
                 self.refused.add(host)

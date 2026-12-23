@@ -49,6 +49,14 @@ audio{width:100%;margin:.5rem 0}
 .lieux span{margin-left:auto;font-weight:700;padding:.125rem .5rem;font-size:.9375rem;text-align:right}
 .lieux .WARNING{background:var(--rouge);color:#fff}.lieux .ADVISORY{background:var(--jaune)}
 .lieux .UNKNOWN{background:#dfe6eb;font-weight:400}.lieux .NONE{color:var(--lagon);font-weight:400}
+.ciel{display:block;width:calc(100% + 2.25rem);height:auto;margin:1rem -1.125rem .5rem}
+.ciel .mer{fill:var(--encre)}.ciel .terre{fill:#2f4a63}.ciel .senegal{fill:#4d6a84}
+.ciel .contour use{fill:none;stroke:#b9c9d6;stroke-width:.7}
+.ciel text{fill:#fff;font:600 11.5px system-ui,-apple-system,Roboto,sans-serif;stroke:var(--encre);stroke-width:2.5;paint-order:stroke}
+.ciel circle{fill:#fff;stroke:var(--encre)}.ciel .echelle{fill:none;stroke:#fff;stroke-width:2}
+.legende{list-style:none;padding:0;margin:.5rem 0}
+.legende li::before{content:"";display:inline-block;width:1rem;height:1rem;margin-right:.5rem;vertical-align:-.125rem;border:1px solid var(--encre)}
+.legende .orage::before{background:var(--jaune)}
 .script{background:var(--ecume);padding:1rem 1.125rem;font-size:1.25rem;line-height:1.6}
 .script p{margin:0 0 .5rem}
 details{margin:.5rem 0;overflow-x:auto}summary{cursor:pointer;padding:.5rem 0;font-weight:600}

@@ -6,7 +6,7 @@
 One forecast for any place in Senegal or its waters, hour by hour for three days. ANACIM warnings come first; anything missing
 is said out loud.
 
-Needs Python 3.11 or newer, and one small library that reads ANACIM's PDFs: `pip install -r requirements.txt`
+Needs Python 3.11 or newer, and two libraries, which read ANACIM's PDFs and the satellite files: `pip install -r requirements.txt`
 
 ```
 python forecast.py "Saint-Louis"                       French (default)
@@ -74,6 +74,7 @@ temperature, wind and rain for every hour. It has no gusts, visibility, storms o
 | Temperature, wind, rain | Google WeatherNext 3 (average of its 64 scenarios) |
 | Gusts, visibility, storms, and a check on the above | ECMWF, Météo-France, DWD, NOAA, Met Office: the middle value |
 | Waves | Météo-France / Copernicus Marine, ECMWF, NOAA: the middle value, or the higher of two |
+| Storm clouds, now | NOAA satellite GOES-19, a picture every 10 minutes: cloud tops at -60 °C or colder within 100 km give "Prudence" |
 | The next 6 hours | corrected with what the nearest airport (within 50 km) measures now; wind is only ever corrected upwards |
 
 All models are read through Open-Meteo: no key, free for non-commercial use up to 10,000 requests a day. All places go out
@@ -113,5 +114,5 @@ in the public repository, because ANACIM has not agreed to that. Without them th
 
 ANACIM (bulletins on anacim.sn, public alert feed). Forecasts: Google WeatherNext 3, ECMWF, Météo-France, DWD, NOAA, UK Met
 Office and E.U. Copernicus Marine Service, through [Open-Meteo](https://open-meteo.com) (CC BY 4.0; the free service is for
-non-commercial use), combined by this project. Observations: NOAA aviationweather.gov. Towns: GeoNames (CC BY 4.0). Airports: OurAirports.
+non-commercial use), combined by this project. Observations: NOAA aviationweather.gov. Clouds: NOAA GOES-19. Map outline: Natural Earth (public domain). Towns: GeoNames (CC BY 4.0). Airports: OurAirports.
 Voice: Piper `fr_FR-siwis`, trained on the SIWIS corpus (CC BY 4.0), run with sherpa-onnx. Lettering: Lilita One (SIL Open Font Licence).

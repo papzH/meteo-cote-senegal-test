@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
+from senegal_weather import clouds
 from senegal_weather.anacim import Alert, AnacimReport
 from senegal_weather.metar import Observation
 
@@ -27,6 +28,16 @@ def obs(km=5.0, **over):
 
 def report(status="CHECKED", *alerts):
     return AnacimReport(status, list(alerts), updated=NOW - timedelta(hours=3))
+
+
+def sky_with(*storms, time=datetime(2026, 12, 23, 16, 54, tzinfo=timezone.utc)):
+    """A clear sky with a small storm cloud at each (latitude, longitude)."""
+    import numpy as np
+    lats, lons = clouds.grid()
+    tops = np.full((len(lats), len(lons)), 20.0)
+    for lat, lon in storms:
+        tops[np.ix_(abs(lats - lat) < 0.04, abs(lons - lon) < 0.04)] = -70.0
+    return clouds.Sky(time, tops)
 
 
 def alert(*types, severity="Moderate"):

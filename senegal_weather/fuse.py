@@ -155,7 +155,7 @@ def _rain_totals(rows) -> dict:
     return totals
 
 
-def _automatic(outlook, sea, obs: Observation | None, rows, sea_rows):
+def _automatic(outlook, sea, obs: Observation | None, rows, sea_rows, sky: dict | None = None):
     out = [_signal("sea", sea_rows, "wave_m", "m")] if sea else []
     if outlook:
         gust = _signal("wind", rows, "gust_kt", "kt", gusts=True)
@@ -190,6 +190,8 @@ def _automatic(outlook, sea, obs: Observation | None, rows, sea_rows):
         if obs.visibility_km is not None and obs.visibility_km < VISIBILITY_ADVISORY_KM:
             dusty = any(k in c for c in codes for k in ("DU", "SA", "DS", "SS", "HZ"))
             out.append(_hazard("dust" if dusty else "fog", "ADVISORY", value=obs.visibility_km, unit="km", **seen))
+    if sky and sky["storm"]:
+        out.append(_hazard("storm", "ADVISORY", "satellite", value=None, unit="", at=_iso(sky["time"]), **sky["storm"]))
     return out
 
 
@@ -266,7 +268,8 @@ def _spread(models: dict) -> list[dict]:
 
 
 def fuse(place: Place, now: datetime, anacim: AnacimReport, obs: Observation | None,
-         forecast: list[dict] | None, marine: list[dict] | None, errors: dict[str, str] | None = None) -> dict:
+         forecast: list[dict] | None, marine: list[dict] | None, errors: dict[str, str] | None = None,
+         sky: dict | None = None) -> dict:
     rows = window(forecast or [], now)
     # Rounded first, so that a height shown as 2.5 m is always treated as 2.5 m.
     waves = [{**r, "wave_m": None if r["wave_m"] is None else round(r["wave_m"], 1)}
@@ -286,7 +289,7 @@ def fuse(place: Place, now: datetime, anacim: AnacimReport, obs: Observation | N
     if anacim.status != "CHECKED":
         missing.append("anacim")
 
-    official, automatic = _official(anacim), _automatic(outlook, sea, obs, rows, sea_rows)
+    official, automatic = _official(anacim), _automatic(outlook, sea, obs, rows, sea_rows, sky)
     hazards = sorted(official + automatic, key=lambda h: (-ORDER[h["level"]], not h["official"]))
     level = max((h["level"] for h in hazards), key=ORDER.get, default="NONE")
     if level == "NONE" and {"forecast", "waves", "anacim"} & set(missing):
@@ -316,6 +319,6 @@ def fuse(place: Place, now: datetime, anacim: AnacimReport, obs: Observation | N
         "current": current, "next_24h": outlook, "sea": sea, "observation": obs, "anacim": anacim,
         "hours": _hourly(window(forecast or [], now, AHEAD_HOURS), window(waves, now, AHEAD_HOURS)),
         "models": models, "spread": _spread(models), "google": "temp_c" in models.get(GOOGLE, {}),
-        "corrected": any("raw" in r for r in rows),
+        "corrected": any("raw" in r for r in rows), "satellite": sky,
         "errors": errors or {},
     }

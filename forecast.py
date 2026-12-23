@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
-from senegal_weather import anacim, blend, bulletins, llm, metar, model, render
+from senegal_weather import anacim, blend, bulletins, clouds, llm, metar, model, render
 from senegal_weather.fuse import fuse, metar_weight
 from senegal_weather.net import get
 from senegal_weather.places import PlaceError, from_coordinates, from_name
@@ -39,14 +39,16 @@ def read_bulletin(path: str, place, now):
     return report
 
 
-def gather(place, now, bulletin=None, getter=get) -> dict:
-    """Fetch every source at once. One failing never stops the others."""
+def gather(place, now, bulletin=None, getter=get, sky=None) -> dict:
+    """Fetch every source at once. One failing never stops the others. sky() gives the satellite picture."""
     jobs = {"anacim": lambda: bulletins.official(place, now, getter),
             "observation": lambda: metar.fetch(place, now, getter),
             "weathernext": lambda: model.fetch_google(place, getter),
             "centres": lambda: model.fetch_centres(place, getter)}
     if place.marine:
         jobs["waves"] = lambda: model.fetch_marine(place, getter)
+    if sky:
+        jobs["satellite"] = lambda: clouds.near(sky(), place)
     results, errors = {}, {}
     with ThreadPoolExecutor(len(jobs)) as pool:
         futures = {name: pool.submit(job) for name, job in jobs.items()}
@@ -61,7 +63,8 @@ def gather(place, now, bulletin=None, getter=get) -> dict:
     obs, rows = results.get("observation"), blend.weather(results.get("weathernext"), results.get("centres"))
     if obs and rows and metar_weight(obs.distance_km):
         rows = blend.nudge(rows, obs, blend.station_forecast(obs.icao, getter))
-    return fuse(place, now, anacim.combine(official, bulletin), obs, rows, blend.sea(results.get("waves")), errors)
+    return fuse(place, now, anacim.combine(official, bulletin), obs, rows, blend.sea(results.get("waves")), errors,
+                results.get("satellite"))
 
 
 def main(argv=None) -> int:
@@ -87,7 +90,7 @@ def main(argv=None) -> int:
         print(f"Erreur : {exc}", file=sys.stderr)
         return 2
 
-    result = gather(place, now, bulletin)
+    result = gather(place, now, bulletin, sky=lambda: clouds.fetch(now))
     text_lang = "en" if args.lang == "en" else "fr"
     summary, writer = llm.summarize(render.template_summary(result, text_lang), text_lang, args.llm)
     record = render.to_json(result, text_lang, summary, writer)

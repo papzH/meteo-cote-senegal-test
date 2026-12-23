@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from forecast import gather
-from senegal_weather import audio, blend, metar, model, radio, site, verify
+from senegal_weather import audio, blend, clouds, metar, model, radio, site, verify
 from senegal_weather.model import NAMES
 from senegal_weather.net import SharedFetcher
 from senegal_weather.places import from_name
@@ -70,10 +70,11 @@ def keep_score(path: Path, now: datetime, fetcher) -> str:
 
 
 def build(out: Path, now: datetime, fetcher, base: str = "", speaker=None, groups=GROUPS, test: bool = True,
-          scores: Path | None = None) -> dict:
+          scores: Path | None = None, sky=None) -> dict:
     names = [n for _, members in groups for n in members]
     with ThreadPoolExecutor(6) as pool:
-        found = pool.map(lambda n: renamed(gather(from_name(n), now, getter=fetcher), n), names)
+        found = pool.map(lambda n: renamed(gather(from_name(n), now, getter=fetcher, sky=(lambda: sky) if sky else None), n),
+                         names)
         results = dict(zip(names, found))
 
     score = keep_score(scores, now, fetcher) if scores else ""  # after the pages' own requests
@@ -101,11 +102,16 @@ def build(out: Path, now: datetime, fetcher, base: str = "", speaker=None, group
             write(out / f"{site.slug(name)}.html", site.place_page(name, results[name], base, audio_for.get(name), test, score))
         except Exception as exc:
             failed.append(f"{name}: {type(exc).__name__}: {exc}")
+    picture = ""
+    if sky:
+        picture = "images/" + site.picture_name(sky)
+        write(out / picture, clouds.png(sky))
+    write(out / "nuages.html", site.clouds_page([(n, results[n]) for n in names], sky, picture, now, test))
     write(out / "radio.html", site.radio_page(entries, now, base, test))
     write(out / "index.html", site.index_page([(t, [(n, results[n]) for n in m]) for t, m in groups], now, test))
-    if (out / "audio").is_dir():  # kept while a page opened earlier may still play them, then removed
-        for old in (out / "audio").iterdir():
-            made = site.AUDIO_NAME.match(old.name)
+    for folder, pattern in (("audio", site.AUDIO_NAME), ("images", site.PICTURE_NAME)):
+        for old in (out / folder).iterdir() if (out / folder).is_dir() else ():  # kept while a page opened earlier may still use them
+            made = pattern.match(old.name)
             if made and now - datetime.strptime(made[1], "%Y-%m-%d-%Hh%M").replace(tzinfo=timezone.utc) > KEEP_AUDIO:
                 old.unlink()
     if failed:
@@ -140,8 +146,14 @@ def main(argv=None) -> int:
         model.prefetch(fetcher, [from_name(n) for _, members in GROUPS for n in members])
     except Exception as exc:  # each page then asks for itself
         print(f"[demande groupée : {type(exc).__name__}: {exc}]", file=sys.stderr)
+    sky = None
     try:
-        results = build(args.out, now, fetcher, base, speaker, test=not args.live, scores=ROOT / "data" / "scores.json")
+        sky = clouds.fetch(now)
+        print(f"Satellite : image de {sky.time:%H:%M}, sommet le plus froid {sky.tops.min():.0f} °C")
+    except Exception as exc:  # the pages then say that storm clouds could not be checked
+        print(f"[satellite : {type(exc).__name__}: {exc}]", file=sys.stderr)
+    try:
+        results = build(args.out, now, fetcher, base, speaker, test=not args.live, scores=ROOT / "data" / "scores.json", sky=sky)
     except BuildError as exc:
         print(f"[pages non mises à jour : {exc}]", file=sys.stderr)
         return 1

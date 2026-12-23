@@ -70,7 +70,7 @@ def _automatic(results) -> list[str]:
     for r in results:
         for h in r["hazards"]:
             if not h["official"]:
-                groups.setdefault(h["type"], []).append((h, r["place"].name))
+                groups.setdefault("satellite" if h["source"] == "satellite" else h["type"], []).append((h, r["place"].name))
     out = []
     for kind, found in groups.items():
         worst = max((h for h, _ in found), key=lambda h: (h["level"] == "WARNING", not h.get("alone"), h["value"] or 0))
@@ -86,6 +86,9 @@ def _automatic(results) -> list[str]:
             "sea": lambda: f"Vagues jusqu'à {say_metres(worst['value'])}, {where}{since}.",
             "wind": lambda: f"{wind} jusqu'à {kmh}, {where}{'' if seen else since}.",
             "storm": lambda: f"Orage observé : {join(names)}." if seen else f"Orages possibles {where}{since}.",
+            "satellite": lambda: (f"Nuages d'orage vus par satellite à {say_clock(worst['at'])}, à moins de 100 kilomètres"
+                                  + (" de tous les lieux de cette zone." if len(names) == len(results) > 1
+                                     else f". Lieux concernés : {join(names)}.")),
             "rain": lambda: f"Fortes pluies possibles, environ {worst['value']:.0f} millimètres, {where}.",
             "fog": lambda: f"Mauvaise visibilité, moins d'un kilomètre, {where}.",
             "dust": lambda: f"Poussière et mauvaise visibilité, moins d'un kilomètre, {where}.",

@@ -1,17 +1,18 @@
 """Static pages: one per port or town, a list of places, and the radio page. No LLM text here."""
 from __future__ import annotations
 
+import math
 import re
 import urllib.parse
 from datetime import datetime, timedelta
 from html import escape
 from pathlib import Path
 
-from . import radio
+from . import clouds, radio
 from .fuse import GUST_WARNING_KT, HEAT_ADVISORY_C, LIMITS, WAVE_ADVISORY_M, WAVE_WARNING_M, WIND_ADVISORY_KT
 from .model import GOOGLE, NAMES
 from .places import norm
-from .render import FR, KMH, _num, current_text, models_text, next_text, notes
+from .render import FR, KMH, _direction, _num, current_text, models_text, next_text, notes, satellite_text, storm_cloud
 from .verify import average
 from .words import NBSP, clock, date, day_clock
 
@@ -79,7 +80,7 @@ def _page(title: str, body: str, now: datetime, until: datetime, description: st
 <p>Page indépendante, qui n'est pas un site de l'ANACIM. Avis : ANACIM.
 Prévisions : Google WeatherNext 3, ECMWF, Météo-France, DWD, NOAA, Met Office et Copernicus Marine, par
 <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0), combinées par ce site. Mesures : aéroports, par la NOAA.
-Lieux : GeoNames. Voix de synthèse : Piper, corpus SIWIS (CC BY 4.0). Heures du Sénégal (GMT).</p>
+Nuages : satellite GOES-19 de la NOAA. Lieux : GeoNames. Carte : Natural Earth. Voix de synthèse : Piper, corpus SIWIS (CC BY 4.0). Heures du Sénégal (GMT).</p>
 </footer>
 <script src="page.js"></script>
 </body>
@@ -88,13 +89,13 @@ Lieux : GeoNames. Voix de synthèse : Piper, corpus SIWIS (CC BY 4.0). Heures du
 
 
 def _nav(here: str = "") -> str:
-    links = [("index.html", "Tous les lieux"), ("radio.html", "Pour la radio")]
+    links = [("index.html", "Tous les lieux"), ("nuages.html", "Nuages"), ("radio.html", "Pour la radio")]
     return '<nav class="haut">' + "".join(f'<a href="{u}">{t}</a>' for u, t in links if u != here) + "</nav>"
 
 
-def _hull(title: str, level: str, extra: str = "") -> str:
+def _hull(title: str, level: str, extra: str = "", words: str = "") -> str:
     return (f'<header class="coque frais-seul {level}"><div class="bord"><div><h1>{escape(title)}</h1>'
-            f'<p class="niveau">{LEVEL[level]}</p>{extra}</div></div>{_HULL}</header>'
+            f'<p class="niveau">{words or LEVEL[level]}</p>{extra}</div></div>{_HULL}</header>'
             f'<header class="coque perime-seul PERIME"><div class="bord"><div><h1>{escape(title)}</h1>'
             f'<p class="niveau">Page trop ancienne</p><p>Ne vous y fiez pas. Connectez-vous et rechargez la page.</p>'
             f"</div></div>{_HULL}</header>")
@@ -108,6 +109,9 @@ def _made(now: datetime, until: datetime) -> str:
 
 def _signal(h) -> str:
     """An automatic warning in a few words: 'Rafales : jusqu'à 67 km/h'."""
+    if h["source"] == "satellite":
+        text = storm_cloud(h, "fr")
+        return text[0].upper() + text[1:]
     name = "Rafales" if h.get("gusts") else "Vagues" if h["type"] == "sea" else FR["type"][h["type"]]
     if h["value"] is None:
         return name
@@ -142,7 +146,9 @@ def _warnings(r) -> str:
                 begin = h.get("starts") or h["at"]
                 peak = f", au plus fort {day_clock(h['at'])}" if begin != h["at"] else ""
                 lines.append(f"<p>À partir de {day_clock(begin)}{peak}.</p>")
-            origin = models_text(h, "fr").lstrip(", ") if h["source"] == "model" else f"mesure de l'aéroport {h['source']}"
+            if h["source"] == "satellite":
+                lines.append(f"<p>Image de {clock(h['at'])}. Une ligne de grains peut avancer de 50 km en une heure.</p>")
+            origin = "Satellite GOES-19 de la NOAA" if h["source"] == "satellite" else models_text(h, "fr").lstrip(", ") if h["source"] == "model" else f"mesure de l'aéroport {h['source']}"
             origin = f" {escape(origin[0].upper() + origin[1:])}." if origin else ""
             lines.append(f'<p class="source">Signal automatique, non officiel.{origin}</p>')
         out.append(f'<div class="danger{soft}">{"".join(lines)}</div>')
@@ -296,6 +302,11 @@ def _here(name: str, r) -> str:
     return f" À {name} même, estimation : {_num(h['temp_c'], 'fr', 0)} °C, vent {h['wind_kt'] * KMH:.0f} km/h."
 
 
+def _seen_from_space(r) -> str:
+    text = satellite_text(r, "fr")
+    return text.replace(f"{r['satellite']['time']:%H:%M} UTC", clock(r["satellite"]["time"])) if r["satellite"] else text
+
+
 def share_text(name: str, r, url: str = "", test: bool = False) -> str:
     """The WhatsApp message for one place. It carries its own time, because messages get forwarded."""
     mark = "⚠️ " if r["alert_level"] in ("WARNING", "ADVISORY") else ""
@@ -308,7 +319,7 @@ def share_text(name: str, r, url: str = "", test: bool = False) -> str:
             line = f"ANACIM : {' '.join(h['headline'].split())}" + (f", jusqu'à {day_clock(h['expires'])}" if h["expires"] else "")
         else:
             begin = h.get("starts") or h["at"]
-            line = _signal(h) + (f", à partir de {day_clock(begin)}" if begin and h["source"] == "model" else "") + (
+            line = _signal(h) + (f", image de {clock(h['at'])}" if h["source"] == "satellite" else "") + (f", à partir de {day_clock(begin)}" if begin and h["source"] == "model" else "") + (
                 " (un seul modèle, non officiel)" if h.get("alone") else " (automatique, non officiel)")
         if line not in seen:
             seen.add(line)
@@ -345,6 +356,7 @@ def place_page(name: str, r, base: str = "", audio: tuple[str, str, int] | None 
 <div class="frais-seul">
 {_warnings(r)}{_gaps(r)}{_flags(r)}
 <h2>Maintenant</h2><p>{escape(current_text(r, 'fr') + _here(name, r))}</p>
+<p>{escape(_seen_from_space(r))} <a href="nuages.html">Voir les nuages</a></p>
 {_hours(r)}{listen}
 {f"<h2>24 prochaines heures</h2><p>{escape(next_text(r, 'fr'))}</p>" if r['next_24h'] else ''}
 {f"<h2>À noter</h2><p>{escape(remark)}</p>" if remark else ''}
@@ -372,6 +384,76 @@ def index_page(groups: list[tuple[str, list[tuple[str, dict]]]], now: datetime, 
 {_hull('Météo de la côte', worst, extra)}
 <main>{_made(now, until)}<p>Choisissez votre port ou votre ville.</p>{''.join(sections)}</main>"""
     return _page("Météo de la côte, Sénégal", body, now, until, "Vagues, vent et avis de l'ANACIM, port par port.", test)
+
+
+# Labels on the cloud map: name, latitude, longitude, side of the dot.
+ON_MAP = [("Saint-Louis", 16.03, -16.5, "end"), ("Dakar", 14.7, -17.45, "end"), ("Cap Skirring", 12.39, -16.75, "end"),
+          ("Matam", 15.66, -13.26, "start"), ("Tambacounda", 13.77, -13.67, "start")]
+MAP_WIDTH = 400  # of the whole picture, as in web/carte.svg; the page shows the part below
+VIEW = (-19.2, -10.4, 11.6, 17.4)  # west, east, south, north
+CLOUD_TEST = ("Essai sur 59 moments de la saison des pluies 2026 : ce signal a repéré 8 fortes pluies sur 10. "
+              "Mais 6 signaux sur 10 n'ont pas été suivis d'une forte pluie dans les 3 heures.")
+PICTURE_LIFE = timedelta(hours=2)
+PICTURE_NAME = re.compile(r"^nuages-(\d{4}-\d\d-\d\d-\d\dh\d\d)\.png$")
+
+
+def picture_name(sky) -> str:
+    return f"nuages-{sky.time:%Y-%m-%d-%Hh%M}.png"
+
+
+def _map(sky, picture: str, label: str) -> str:
+    """The outline, the clouds over it, then the outline again so that the coast stays visible under the clouds."""
+    narrow = math.cos(math.radians((clouds.NORTH + clouds.SOUTH) / 2))
+    unit = MAP_WIDTH / ((clouds.EAST - clouds.WEST) * narrow)
+    height, cell = (clouds.NORTH - clouds.SOUTH) * unit, clouds.STEP * unit
+    names = ""
+    for name, lat, lon, side in ON_MAP:
+        x, y = (lon - clouds.WEST) * narrow * unit, (clouds.NORTH - lat) * unit
+        names += (f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2"/>'
+                  f'<text x="{x + (5 if side == "start" else -5):.1f}" y="{y + 4:.1f}" text-anchor="{side}">{name}</text>')
+    west, east, south, north = VIEW
+    left, top, wide, high = (west - clouds.WEST) * narrow * unit, (clouds.NORTH - north) * unit, (east - west) * narrow * unit, (north - south) * unit
+    bar = 100 / 111.2 * unit
+    outline = (WEB / "carte.svg").read_text(encoding="utf-8")
+    return (f'<svg class="ciel" viewBox="{left:.1f} {top:.1f} {wide:.1f} {high:.1f}" role="img" aria-label="{escape(label)}">'
+            f'<rect class="mer" width="{MAP_WIDTH}" height="{height:.0f}"/>{outline}'
+            f'<image href="{picture}" x="{-cell * narrow / 2:.2f}" y="{-cell / 2:.2f}" width="{MAP_WIDTH + cell * narrow:.2f}" '
+            f'height="{height + cell:.2f}" preserveAspectRatio="none"/>'
+            f'<g class="contour"><use href="#voisins"/><use href="#senegal"/></g>{names}'
+            f'<path class="echelle" d="M{left + 9:.1f} {top + 24:.1f}h{bar:.1f}"/><text x="{left + 9:.1f}" y="{top + 19:.1f}">100 km</text></svg>')
+
+
+def clouds_page(places: list[tuple[str, dict]], sky, picture: str, now: datetime, test: bool = False) -> str:
+    """The satellite picture and the places close to a storm cloud."""
+    title, description = "Nuages d'orage vus par satellite", "Carte des nuages d'orage au Sénégal et au large."
+    if not sky:
+        until = now + radio.LIFETIME
+        body = f"""{_nav('nuages.html')}
+{_hull('Nuages', 'UNKNOWN', words='Image satellite indisponible')}
+<main>{_made(now, until)}<p class="manque frais-seul">Les nuages d'orage n'ont pas pu être vérifiés. Un orage peut exister. Revenez plus tard.</p></main>"""
+        return _page(title, body, now, until, description, test)
+    until, at = min(now + radio.LIFETIME, sky.time + PICTURE_LIFE), clock(sky.time)
+    close = sorted(((r["satellite"]["storm"], n) for n, r in places if r["satellite"] and r["satellite"]["storm"]), key=lambda x: (x[0]["km"], x[1]))
+    unseen = [n for n, r in places if not r["satellite"]]
+    words = (f"Nuages d'orage près de {len(close)} lieu{'x' if len(close) > 1 else ''}" if close
+             else "Situation non confirmée" if unseen else "Aucun nuage d'orage vu près de nos lieux")
+    level = "ADVISORY" if close else "UNKNOWN" if unseen else "NONE"
+    rows = "".join(f'<li><a href="{slug(n)}.html">{escape(n)}<span class="ADVISORY">'
+                   + ("tout près" if s["km"] < 10 else f"{s['km']} km, {_direction(s['direction_deg'], 'fr')}") + "</span></a></li>" for s, n in close)
+    listed = f'<h2>À moins de 100 km d\'un nuage d\'orage</h2><ul class="lieux">{rows}</ul>' if close else ""
+    gap = f'<p class="manque">Non vérifié : {escape(", ".join(unseen))}.</p>' if unseen else ""
+    body = f"""{_nav('nuages.html')}
+{_hull('Nuages', level, f"<p>Image de {at}</p>", words)}
+<main>{_made(now, until)}
+<div class="frais-seul">
+{_map(sky, picture, f"Carte du Sénégal à {at}. {words}.")}
+<ul class="legende"><li class="orage">Nuage d'orage probable</li><li>Autre nuage élevé</li></ul>
+<p>Les nuages bas, le vent et les éclairs ne se voient pas sur cette image. Un orage peut se former ou arriver entre deux images : une ligne de grains peut avancer de 50 km en une heure.</p>
+{gap}{listed}
+<details><summary>Ce que vaut ce signal</summary><p>Un nuage est compté comme orage quand son sommet est à −60 °C ou moins. {CLOUD_TEST}</p>
+<p>C'est un signal automatique, non officiel. Il peut manquer un orage.</p></details>
+</div></main>"""
+    return _page(title, body, now, until, description, test)
 
 
 def radio_page(entries: list[dict], now: datetime, base: str = "", test: bool = False) -> str:
